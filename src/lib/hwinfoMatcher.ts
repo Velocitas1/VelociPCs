@@ -801,10 +801,17 @@ export async function resolveHwinfoReport(
         createPayload: null,
       };
     } else {
+      const kitConfig =
+        report.ram.modulesCount &&
+        report.ram.totalGb &&
+        report.ram.modulesCount > 1
+          ? `(${report.ram.modulesCount}x${Math.round(report.ram.totalGb / report.ram.modulesCount)}GB)`
+          : null;
       const modelLabel =
         report.ram.partNumber ||
         [
           report.ram.totalGb ? `${report.ram.totalGb}GB` : null,
+          kitConfig,
           report.ram.ramType,
           report.ram.speedMhz ? `${report.ram.speedMhz}MHz` : null,
         ]
@@ -902,7 +909,9 @@ export async function resolveHwinfoReport(
         wifi_standard:
           report.wifi.wifiStandard ??
           (useRefWifi ? refWifi.wifi_standard : null),
-        bluetooth_version: useRefWifi ? refWifi.bluetooth_version : null,
+        bluetooth_version:
+          report.wifi.bluetoothVersion ??
+          (useRefWifi ? refWifi.bluetooth_version : null),
         form_factor:
           report.wifi.formFactor ?? (useRefWifi ? refWifi.form_factor : null),
         is_mobile: isLaptop || Boolean(useRefWifi && refWifi.is_mobile),
@@ -1723,7 +1732,10 @@ export async function applyHwinfoImport(params: {
         payload.wifi_product = wifi.product;
         payload.wifi_model = wifi.model;
         payload.wifi_standard = wifi.wifi_standard ?? report.wifi.wifiStandard;
-        payload.bluetooth_version = wifi.bluetooth_version ?? payload.bluetooth_version;
+        payload.bluetooth_version =
+          wifi.bluetooth_version ??
+          report.wifi.bluetoothVersion ??
+          payload.bluetooth_version;
         payload.wifi_form_factor = wifi.form_factor ?? report.wifi.formFactor;
       }
     } else if (
@@ -1740,7 +1752,10 @@ export async function applyHwinfoImport(params: {
       payload.wifi_product = wifi.product;
       payload.wifi_model = wifi.model;
       payload.wifi_standard = wifi.wifi_standard;
-      payload.bluetooth_version = wifi.bluetooth_version ?? payload.bluetooth_version;
+      payload.bluetooth_version =
+        wifi.bluetooth_version ??
+        report.wifi.bluetoothVersion ??
+        payload.bluetooth_version;
       payload.wifi_form_factor = wifi.form_factor ?? payload.wifi_form_factor;
       if (created) {
         createdParts.push({

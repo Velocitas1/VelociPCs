@@ -88,6 +88,7 @@ export interface ParsedHwinfoWifi {
   product: string | null;
   model: string;
   wifiStandard: string | null;
+  bluetoothVersion: string | null;
   formFactor: string | null;
 }
 
@@ -379,7 +380,7 @@ function extractNodeProps(el: Element, includeNestedSubnodes = false): PropBag {
       });
       const valEl = Array.from(node.children).find((c) => {
         const ct = c.tagName.toLowerCase();
-        return ct === 'value' || ct === 'data';
+        return ct === 'description' || ct === 'value' || ct === 'data';
       });
       const attrName =
         node.getAttribute('name') ||
@@ -414,8 +415,7 @@ function extractNodeProps(el: Element, includeNestedSubnodes = false): PropBag {
       const ct = child.tagName.toLowerCase();
       if (
         !includeNestedSubnodes &&
-        depth > 0 &&
-        (ct === 'subnode' || ct === 'node')
+        (ct === 'subnodes' || ct === 'subnode' || ct === 'node')
       ) {
         continue;
       }
@@ -427,37 +427,86 @@ function extractNodeProps(el: Element, includeNestedSubnodes = false): PropBag {
   return bag;
 }
 
-function collectSubNodes(root: Element): Array<{
+interface ParsedXmlNode {
   element: Element;
   nodeName: string;
   tagName: string;
   props: PropBag;
-}> {
-  const nodes: Array<{
-    element: Element;
-    nodeName: string;
-    tagName: string;
-    props: PropBag;
-  }> = [];
+}
+
+function makeParsedXmlNode(el: Element): ParsedXmlNode {
+  const props = extractNodeProps(el, false);
+  const nodeNameChild = Array.from(el.children).find((c) => {
+    const ct = c.tagName.toLowerCase();
+    return ct === 'nodename' || ct === 'title' || ct === 'caption';
+  });
+  const nodeName = cleanText(
+    nodeNameChild?.textContent ||
+      el.getAttribute('name') ||
+      el.getAttribute('Name') ||
+      el.tagName,
+  );
+  return {
+    element: el,
+    nodeName,
+    tagName: el.tagName.toLowerCase(),
+    props,
+  };
+}
+
+function findSectionElement(root: Element, targetTag: string): Element | null {
+  const wanted = targetTag.toLowerCase();
+  const stack: Element[] = [root];
+  while (stack.length > 0) {
+    const cur = stack.shift()!;
+    if (cur !== root && cur.tagName.toLowerCase() === wanted) {
+      return cur;
+    }
+    for (const child of Array.from(cur.children)) {
+      stack.push(child);
+    }
+  }
+  return null;
+}
+
+function getDirectSubNodes(sectionEl: Element): ParsedXmlNode[] {
+  const out: ParsedXmlNode[] = [];
+  for (const child of Array.from(sectionEl.children)) {
+    const ct = child.tagName.toLowerCase();
+    if (ct === 'subnodes') {
+      for (const grand of Array.from(child.children)) {
+        const gt = grand.tagName.toLowerCase();
+        if (gt === 'subnode' || gt === 'node') {
+          out.push(makeParsedXmlNode(grand));
+        }
+      }
+    } else if (ct === 'subnode' || ct === 'node') {
+      out.push(makeParsedXmlNode(child));
+    }
+  }
+  return out;
+}
+
+function getDescendantSubNodes(sectionEl: Element): ParsedXmlNode[] {
+  const out: ParsedXmlNode[] = [];
+  const visit = (el: Element) => {
+    for (const child of Array.from(el.children)) {
+      const ct = child.tagName.toLowerCase();
+      if (ct === 'subnode' || ct === 'node') {
+        out.push(makeParsedXmlNode(child));
+      }
+      visit(child);
+    }
+  };
+  visit(sectionEl);
+  return out;
+}
+
+function collectSubNodes(root: Element): ParsedXmlNode[] {
+  const nodes: ParsedXmlNode[] = [];
 
   const visit = (el: Element) => {
-    const props = extractNodeProps(el, false);
-    const nodeNameChild = Array.from(el.children).find((c) => {
-      const ct = c.tagName.toLowerCase();
-      return ct === 'nodename' || ct === 'title' || ct === 'caption';
-    });
-    const nodeName = cleanText(
-      nodeNameChild?.textContent ||
-        el.getAttribute('name') ||
-        el.getAttribute('Name') ||
-        el.tagName,
-    );
-    nodes.push({
-      element: el,
-      nodeName,
-      tagName: el.tagName.toLowerCase(),
-      props,
-    });
+    nodes.push(makeParsedXmlNode(el));
     for (const child of Array.from(el.children)) {
       visit(child);
     }
@@ -623,12 +672,16 @@ function cleanCpuBrandAndName(raw: string): { brand: string; name: string } {
 function cleanSocket(raw: string | null): string | null {
   if (!raw) return null;
   const s = cleanText(raw);
-  const parenLga = s.match(/\b(LGA\s*\d+|AM[2345]\+?|FM[12]\+?|TR4|sTRX4|sWRX8|FP\d+|FT\d+|BGA\s*\d+|PGA\s*\d+|FCPGA\s*\d+|Socket\s+[A-Z0-9]+)\b/i);
-  if (parenLga) {
-    return parenLga[1].replace(/\s+/g, '');
+  const specific = s.match(
+    /\b(LGA\s*\d+|AM[2345]\+?|FM[12]\+?|TR4|sTRX4|sWRX8|FP\d+|FT\d+|BGA\s*\d+|PGA\s*\d+|FCPGA\s*\d+)\b/i,
+  );
+  if (specific) {
+    return specific[1].replace(/\s+/g, '');
   }
-  const numOnly = s.match(/Socket\s+(\d{3,4})\b/i);
-  if (numOnly) return `Socket ${numOnly[1]}`;
+  const genericSocket = s.match(/\b(Socket\s+[A-Z0-9]+)\b/i);
+  if (genericSocket) {
+    return genericSocket[1].replace(/\s+/g, ' ');
+  }
   return s;
 }
 
@@ -952,34 +1005,39 @@ const STANDARD_CAPACITIES_GB = [
 function parseDriveCapacityGb(raw: string | null): number | null {
   if (!raw) return null;
   const lower = raw.toLowerCase();
-  // Prefer decimal GB if HWiNFO outputs "953,869 MBytes (1000 GB)"
+  // Prefer decimal GB if HWiNFO outputs "953,869 MBytes (1000 GB)" or "476,940 MBytes (500 GB)"
   const parenGb = raw.match(/\((\d+(?:[.,]\d+)?)\s*(TB|GB)\)/i);
-  let gb: number | null = null;
   if (parenGb) {
     const val = Number.parseFloat(parenGb[1].replace(/,/g, ''));
-    gb = parenGb[2].toUpperCase() === 'TB' ? val * 1000 : val;
+    const exactGb = parenGb[2].toUpperCase() === 'TB' ? val * 1000 : val;
+    return exactGb > 0 ? Math.round(exactGb) : null;
+  }
+
+  const n = parseNumber(raw);
+  if (n === null || n <= 0) return null;
+  let gb: number;
+  if (lower.includes('tb') || lower.includes('tbyte')) {
+    gb = n * 1000;
+  } else if (lower.includes('mb') || lower.includes('mbyte')) {
+    // MBytes in HWiNFO are MiB (e.g. 953869 MBytes = 1000.2 GB)
+    gb = (n * 1024 * 1024) / 1_000_000_000;
+  } else if (lower.includes('gib')) {
+    gb = (n * 1024 * 1024 * 1024) / 1_000_000_000;
   } else {
-    const n = parseNumber(raw);
-    if (n === null || n <= 0) return null;
-    if (lower.includes('tb') || lower.includes('tbyte')) {
-      gb = n * 1000;
-    } else if (lower.includes('mb') || lower.includes('mbyte')) {
-      // MBytes in HWiNFO are MiB (e.g. 953869 MBytes = 1000.2 GB)
-      gb = (n * 1024 * 1024) / 1_000_000_000;
-    } else if (lower.includes('gib')) {
-      gb = (n * 1024 * 1024 * 1024) / 1_000_000_000;
-    } else {
-      gb = n;
-    }
+    gb = n;
   }
   if (!gb || gb <= 0) return null;
 
+  let bestStd: number | null = null;
+  let bestDiff = Infinity;
   for (const std of STANDARD_CAPACITIES_GB) {
-    if (Math.abs(gb - std) / std <= 0.045) {
-      return std;
+    const relDiff = Math.abs(gb - std) / std;
+    if (relDiff <= 0.025 && relDiff < bestDiff) {
+      bestDiff = relDiff;
+      bestStd = std;
     }
   }
-  return Math.round(gb);
+  return bestStd ?? Math.round(gb);
 }
 
 function inferDriveBrandAndModel(rawModel: string): {
@@ -1011,8 +1069,11 @@ function inferDriveBrandAndModel(rawModel: string): {
 
   const tokens = clean.split(/\s+/);
   const codeToken =
-    tokens.find((t) => /[A-Z0-9]{2,}-[A-Z0-9]{2,}|^[A-Z]{2,4}\d{3,}[A-Z0-9]*$/i.test(t)) ??
-    (tokens.length === 1 ? tokens[0] : null);
+    tokens.find(
+      (t) =>
+        !/^\d+(?:GB|TB|MB|G|T)$/i.test(t) &&
+        /[A-Z0-9]{2,}-[A-Z0-9]{2,}|^[A-Z]{2,4}\d{3,}[A-Z0-9]*$/i.test(t),
+    ) ?? (tokens.length === 1 ? tokens[0] : null);
 
   return {
     brand,
@@ -1075,8 +1136,31 @@ export function parseHwinfoXml(
   }
 
   const warnings: string[] = [];
-  const allNodes = collectSubNodes(root);
+  const computerEl =
+    rootTag === 'computer'
+      ? root
+      : (findSectionElement(root, 'computer') ?? root);
+  const allNodes = collectSubNodes(computerEl);
+  const computerProps = extractNodeProps(computerEl, false);
   const rootProps = extractNodeProps(root, true);
+
+  const moboEl =
+    findSectionElement(computerEl, 'mobo') ??
+    findSectionElement(computerEl, 'motherboard') ??
+    findSectionElement(computerEl, 'mainboard');
+  const moboSubNodes = moboEl ? getDescendantSubNodes(moboEl) : [];
+  const smbiosSystemNode = moboSubNodes.find(
+    (n) => n.nodeName.toLowerCase() === 'system',
+  );
+  const smbiosMainboardNode = moboSubNodes.find(
+    (n) => n.nodeName.toLowerCase() === 'mainboard',
+  );
+  const smbiosEnclosureNode = moboSubNodes.find(
+    (n) => n.nodeName.toLowerCase() === 'system enclosure',
+  );
+  const smbiosBiosNode = moboSubNodes.find(
+    (n) => n.nodeName.toLowerCase() === 'bios',
+  );
 
   const hwinfoVersion = getProp(
     rootProps,
@@ -1085,111 +1169,202 @@ export function parseHwinfoXml(
     'Version',
     'HWiNFO',
   );
-  const computerName = getProp(
-    rootProps,
-    'ComputerName',
-    'Computer Name',
-    'HostName',
-    'SystemName',
-  );
-  const osName = getProp(
-    rootProps,
-    'OperatingSystem',
-    'Operating System',
-    'OS',
-    'OSVersion',
-  );
-  const systemManufacturer = getProp(
-    rootProps,
-    'SystemManufacturer',
-    'System Manufacturer',
-    'Manufacturer',
-    'ComputerBrand',
-  );
-  const systemModel = getProp(
-    rootProps,
-    'SystemProductName',
-    'System Product Name',
-    'SystemModel',
-    'System Model',
-    'ProductName',
-  );
-  const chassisType = getProp(
-    rootProps,
-    'ChassisType',
-    'Chassis Type',
-    'EnclosureType',
-    'SystemType',
-  );
+  const computerName =
+    getProp(
+      computerProps,
+      'ComputerName',
+      'Computer Name',
+      'HostName',
+      'SystemName',
+    ) ??
+    getProp(
+      rootProps,
+      'ComputerName',
+      'Computer Name',
+      'HostName',
+      'SystemName',
+    );
+  const osName =
+    getProp(
+      computerProps,
+      'OperatingSystem',
+      'Operating System',
+      'OS',
+      'OSVersion',
+    ) ?? getProp(rootProps, 'OperatingSystem', 'Operating System', 'OS');
 
-  // Battery detection
+  const rawComputerBrandName =
+    getProp(computerProps, 'ComputerBrandName', 'Computer Brand Name') ??
+    (moboEl
+      ? getProp(
+          extractNodeProps(moboEl, false),
+          'ComputerBrandName',
+          'Computer Brand Name',
+        )
+      : null);
+
+  const rawSysMfg =
+    (smbiosSystemNode
+      ? getProp(
+          smbiosSystemNode.props,
+          'SystemManufacturer',
+          'System Manufacturer',
+          'Manufacturer',
+        )
+      : null) ??
+    getProp(computerProps, 'SystemManufacturer', 'System Manufacturer') ??
+    (rawComputerBrandName ? normalizeManufacturer(rawComputerBrandName) : null);
+  const systemManufacturer = rawSysMfg
+    ? normalizeManufacturer(rawSysMfg)
+    : null;
+
+  let systemModel =
+    (smbiosSystemNode
+      ? getProp(
+          smbiosSystemNode.props,
+          'ProductName',
+          'Product Name',
+          'SystemProductName',
+        )
+      : null) ??
+    getProp(
+      computerProps,
+      'SystemProductName',
+      'System Product Name',
+      'SystemModel',
+      'System Model',
+      'ProductName',
+    ) ??
+    rawComputerBrandName;
+  if (systemModel && systemManufacturer) {
+    systemModel =
+      systemModel
+        .replace(new RegExp(`^${systemManufacturer}\\s+`, 'i'), '')
+        .trim() || systemModel;
+  }
+
+  const chassisType =
+    (smbiosEnclosureNode
+      ? getProp(
+          smbiosEnclosureNode.props,
+          'CaseType',
+          'Case Type',
+          'ChassisType',
+          'Chassis Type',
+        )
+      : null) ??
+    getProp(
+      computerProps,
+      'ChassisType',
+      'Chassis Type',
+      'EnclosureType',
+      'SystemType',
+    );
+
+  // Battery detection (exclude SMBIOS BIOS "Smart Battery Support: Not Present")
   const hasBattery = allNodes.some((n) => {
     const t = n.tagName;
     const nm = n.nodeName.toLowerCase();
     return (
       t === 'battery' ||
       t === 'smartbattery' ||
-      nm.includes('smart battery') ||
-      (nm.includes('battery') && !nm.includes('cmos'))
+      nm === 'smart battery' ||
+      (nm.includes('battery') && !nm.includes('cmos') && nm !== 'bios')
     );
   });
 
-  // 1. CPU parsing (deduplicate physical sockets; skip Core #0 / Thread nodes)
-  const cpuNodes = allNodes.filter((n) => {
-    const t = n.tagName;
-    const nm = n.nodeName.toLowerCase();
-    if (
-      nm.includes('core #') ||
-      nm.includes('thread #') ||
-      nm.includes('cache') ||
-      nm.includes('feature') ||
-      nm.includes('tlb')
-    ) {
-      return false;
-    }
-    const hasCpuProp = Boolean(
-      getProp(
-        n.props,
-        'ProcessorName',
-        'CPUBrandName',
-        'CPU Brand Name',
-        'Processor Brand Name',
-        'Processor',
-      ),
-    );
-    return (
-      (t === 'cpu' || t === 'processor' || nm.startsWith('cpu #') || nm.includes('central processor')) &&
-      hasCpuProp
-    );
-  });
+  // 1. CPU parsing (scoped to <CPU> section to avoid SMBIOS BGA1155 upgrade string)
+  const cpuSectionEl =
+    findSectionElement(computerEl, 'cpu') ??
+    findSectionElement(computerEl, 'processor');
+  const cpuSectionProps = cpuSectionEl
+    ? extractNodeProps(cpuSectionEl, false)
+    : rootProps;
+  const declaredCpuPackages = parseNumber(
+    getProp(
+      cpuSectionProps,
+      'NumberOfProcessorPackagesPhysical',
+      'Number Of Processor Packages (Physical)',
+      'ProcessorPackages',
+    ),
+  );
+
+  const cpuNodes = cpuSectionEl
+    ? getDescendantSubNodes(cpuSectionEl).filter((n) => {
+        const nm = n.nodeName.toLowerCase();
+        if (
+          nm.includes('core #') ||
+          nm.includes('thread #') ||
+          nm.includes('cache') ||
+          nm.includes('feature') ||
+          nm.includes('tlb')
+        ) {
+          return false;
+        }
+        return Boolean(
+          getProp(
+            n.props,
+            'ProcessorName',
+            'Processor Name',
+            'CPUBrandName',
+            'CPU Brand Name',
+            'Processor Brand Name',
+            'Processor',
+          ),
+        );
+      })
+    : allNodes.filter((n) => {
+        const t = n.tagName;
+        const nm = n.nodeName.toLowerCase();
+        if (
+          nm.includes('core #') ||
+          nm.includes('thread #') ||
+          nm.includes('cache') ||
+          nm.includes('feature') ||
+          nm.includes('tlb')
+        ) {
+          return false;
+        }
+        return (
+          (t === 'cpu' || nm.startsWith('cpu #')) &&
+          Boolean(
+            getProp(
+              n.props,
+              'ProcessorName',
+              'Processor Name',
+              'CPUBrandName',
+              'CPU Brand Name',
+            ),
+          )
+        );
+      });
 
   const cpuPropsList =
     cpuNodes.length > 0
       ? cpuNodes.map((n) => n.props)
-      : (() => {
-          const directCpuName = getProp(
-            rootProps,
+      : getProp(
+            cpuSectionProps,
             'ProcessorName',
+            'Processor Name',
             'CPUBrandName',
             'CPU Brand Name',
-            'Processor Brand Name',
-          );
-          return directCpuName ? [rootProps] : [];
-        })();
+          )
+        ? [cpuSectionProps]
+        : [];
 
   let parsedCpu: ParsedHwinfoCpu | null = null;
   let cpuCount = 0;
 
   if (cpuPropsList.length > 0) {
-    // Deduplicate identical physical CPU nodes if nested XML repeated them
     const seenCpuKeys = new Set<string>();
     const uniqueCpuProps: PropBag[] = [];
     for (const bag of cpuPropsList) {
       const rawName = getProp(
         bag,
+        'ProcessorName',
+        'Processor Name',
         'CPUBrandName',
         'CPU Brand Name',
-        'ProcessorName',
         'Processor Brand Name',
         'Processor',
       );
@@ -1204,17 +1379,21 @@ export function parseHwinfoXml(
       }
     }
 
-    cpuCount = Math.max(1, uniqueCpuProps.length);
+    cpuCount = Math.max(
+      1,
+      declaredCpuPackages !== null ? Math.round(declaredCpuPackages) : 1,
+      uniqueCpuProps.length,
+    );
     const primary = uniqueCpuProps[0];
-    const rawName =
-      getProp(
-        primary,
-        'CPUBrandName',
-        'CPU Brand Name',
-        'ProcessorName',
-        'Processor Brand Name',
-        'Processor',
-      ) ?? '';
+    const cleanPreferredName = getProp(primary, 'ProcessorName', 'Processor Name');
+    const brandNameProp = getProp(
+      primary,
+      'CPUBrandName',
+      'CPU Brand Name',
+      'Processor Brand Name',
+      'Processor',
+    );
+    const rawName = cleanPreferredName || brandNameProp || '';
     const { brand, name } = cleanCpuBrandAndName(rawName);
     const codename = getProp(
       primary,
@@ -1226,36 +1405,54 @@ export function parseHwinfoXml(
     const socket = cleanSocket(
       getProp(
         primary,
-        'CPUSocket',
-        'CPU Socket',
         'CPUPlatform',
         'CPU Platform',
+        'CPUSocket',
+        'CPU Socket',
         'Socket',
       ),
     );
     const cores = parseNumber(
       getProp(
         primary,
+        'NumberofCPUCores',
+        'Number of CPU Cores',
         'NumberOfProcessorCores',
         'Number of Processor Cores',
         'PhysicalCores',
         'Cores',
-      ),
+      ) ??
+        getProp(
+          cpuSectionProps,
+          'NumberOfProcessorCores',
+          'Number Of Processor Cores',
+        ),
     );
     const threads = parseNumber(
       getProp(
         primary,
-        'NumberOfLogicalProcessors',
+        'NumberofLogicalCPUs',
         'Number of Logical CPUs',
+        'NumberOfLogicalProcessors',
+        'Number of Logical Processors',
         'LogicalProcessors',
         'Threads',
-      ),
+      ) ??
+        getProp(
+          cpuSectionProps,
+          'NumberOfLogicalProcessors',
+          'Number Of Logical Processors',
+        ),
     );
     const baseClockGhz = parseClockGhz(
       getProp(
         primary,
+        'CPUHFMBase',
+        'CPU HFM (Base)',
         'OriginalProcessorFrequency',
         'Original Processor Frequency',
+        'OriginalProcessorFrequencyMHz',
+        'Original Processor Frequency [MHz]',
         'BaseClock',
         'CPUClock',
         'Clock',
@@ -1264,8 +1461,11 @@ export function parseHwinfoXml(
     const turboClockGhz = parseClockGhz(
       getProp(
         primary,
-        'MaximumProcessorFrequency',
+        'CPUTurboMax',
+        'CPU Turbo Max',
+        'MaximumTurboCoreClock',
         'Maximum Turbo Core Clock',
+        'MaximumProcessorFrequency',
         'TurboClock',
         'MaxClock',
       ),
@@ -1273,18 +1473,35 @@ export function parseHwinfoXml(
     const cacheMb = parseCacheMb(
       getProp(
         primary,
-        'L3CacheSize',
+        'L3Cache',
         'L3 Cache',
-        'L2CacheSize',
+        'L3CacheSize',
+        'L3 Cache Size',
+        'L2Cache',
         'L2 Cache',
+        'L2CacheSize',
         'CacheSize',
       ),
     );
     const tdpW = parseNumber(
-      getProp(primary, 'TDP', 'ThermalDesignPower', 'Thermal Design Power'),
+      getProp(
+        primary,
+        'CPUThermalDesignPowerTDP',
+        'CPU Thermal Design Power (TDP)',
+        'ThermalDesignPower',
+        'Thermal Design Power',
+        'TDP',
+      ),
     );
     const processNm = parseNumber(
-      getProp(primary, 'Process', 'ProcessTechnology', 'Lithography'),
+      getProp(
+        primary,
+        'CPUTechnology',
+        'CPU Technology',
+        'ProcessTechnology',
+        'Lithography',
+        'Process',
+      ),
     );
 
     parsedCpu = {
@@ -1306,41 +1523,48 @@ export function parseHwinfoXml(
     warnings.push('No CPU node found in XML.');
   }
 
-  // 2. Motherboard parsing
-  const moboNode = allNodes.find((n) => {
-    const t = n.tagName;
-    const nm = n.nodeName.toLowerCase();
-    return (
-      t === 'mobo' ||
-      t === 'motherboard' ||
-      t === 'mainboard' ||
-      nm === 'motherboard' ||
-      nm.includes('motherboard')
-    );
-  });
-  const moboProps = moboNode?.props ?? rootProps;
-  const rawMoboModel = getProp(
-    moboProps,
-    'MotherboardModel',
-    'Motherboard Model',
-    'MainboardModel',
-    'BaseBoardProduct',
-    'SystemProductName',
-  );
-  const rawMoboBrand = getProp(
-    moboProps,
-    'MotherboardManufacturer',
-    'Motherboard Manufacturer',
-    'BaseBoardManufacturer',
-    'SystemManufacturer',
-  );
-  const biosVersion = getProp(
-    moboProps,
-    'BIOSVersion',
-    'BIOS Version',
-    'SMBIOSBIOSVersion',
-  ) ?? getProp(rootProps, 'BIOSVersion', 'BIOS Version');
-  const biosDate = getProp(moboProps, 'BIOSDate', 'BIOS Date') ?? getProp(rootProps, 'BIOSDate', 'BIOS Date');
+  // 2. Motherboard parsing (scoped to <MOBO> + SMBIOS Mainboard/BIOS)
+  const moboProps = moboEl ? extractNodeProps(moboEl, false) : rootProps;
+  const rawMoboModel =
+    getProp(
+      moboProps,
+      'MotherboardModel',
+      'Motherboard Model',
+      'MainboardModel',
+      'BaseBoardProduct',
+    ) ??
+    (smbiosMainboardNode
+      ? getProp(smbiosMainboardNode.props, 'MainboardName', 'Mainboard Name')
+      : null);
+  const rawMoboBrand =
+    getProp(
+      moboProps,
+      'MotherboardManufacturer',
+      'Motherboard Manufacturer',
+      'BaseBoardManufacturer',
+      'BIOSManufacturer',
+      'BIOS Manufacturer',
+    ) ??
+    (smbiosMainboardNode
+      ? getProp(
+          smbiosMainboardNode.props,
+          'MainboardManufacturer',
+          'Mainboard Manufacturer',
+        )
+      : null) ??
+    systemManufacturer;
+  const biosVersion =
+    getProp(moboProps, 'BIOSVersion', 'BIOS Version', 'SMBIOSBIOSVersion') ??
+    (smbiosBiosNode
+      ? getProp(smbiosBiosNode.props, 'BIOSVersion', 'BIOS Version')
+      : null) ??
+    getProp(rootProps, 'BIOSVersion', 'BIOS Version');
+  const biosDate =
+    getProp(moboProps, 'BIOSDate', 'BIOS Date') ??
+    (smbiosBiosNode
+      ? getProp(smbiosBiosNode.props, 'BIOSReleaseDate', 'BIOS Release Date')
+      : null) ??
+    getProp(rootProps, 'BIOSDate', 'BIOS Date');
   const moboChipset = getProp(
     moboProps,
     'MotherboardChipset',
@@ -1371,47 +1595,45 @@ export function parseHwinfoXml(
     };
   }
 
-  // 3. GPU parsing
-  const videoNodes = allNodes.filter((n) => {
-    const t = n.tagName;
-    const nm = n.nodeName.toLowerCase();
-    if (
-      nm.includes('monitor') ||
-      nm.includes('display') && !nm.includes('adapter')
-    ) {
-      return false;
-    }
-    const hasGpuProp = Boolean(
-      getProp(
-        n.props,
-        'VideoChipset',
-        'Video Chipset',
-        'GPUName',
-        'GraphicsProcessor',
-        'VideoCard',
-        'Video Card',
-        'AdapterString',
-      ),
-    );
-    return (
-      hasGpuProp &&
-      (t === 'video' ||
-        t === 'gpu' ||
-        t === 'videoadapter' ||
-        nm.includes('video adapter') ||
-        nm.includes('video chipset') ||
-        nm.startsWith('gpu') ||
-        nm.includes('nvidia') ||
-        nm.includes('radeon') ||
-        nm.includes('intel'))
-    );
-  });
+  // 3. GPU parsing (scoped to <VIDEO> section)
+  const videoEl =
+    findSectionElement(computerEl, 'video') ??
+    findSectionElement(computerEl, 'videoadapter');
+  const videoNodes = videoEl
+    ? getDescendantSubNodes(videoEl).filter((n) =>
+        Boolean(
+          getProp(
+            n.props,
+            'VideoChipset',
+            'Video Chipset',
+            'GPUName',
+            'GraphicsProcessor',
+            'VideoCard',
+            'Video Card',
+            'AdapterString',
+          ),
+        ),
+      )
+    : allNodes.filter((n) => {
+        const t = n.tagName;
+        const nm = n.nodeName.toLowerCase();
+        if (nm.includes('monitor') || (nm.includes('display') && !nm.includes('adapter'))) {
+          return false;
+        }
+        return (
+          (t === 'video' || t === 'gpu' || nm.includes('video adapter')) &&
+          Boolean(
+            getProp(n.props, 'VideoChipset', 'Video Chipset', 'VideoCard', 'Video Card'),
+          )
+        );
+      });
 
   const gpuPropBags =
     videoNodes.length > 0
       ? videoNodes.map((n) => n.props)
-      : getProp(rootProps, 'VideoChipset', 'Video Chipset', 'VideoCard', 'Video Card')
-        ? [rootProps]
+      : videoEl &&
+          getProp(videoEl ? extractNodeProps(videoEl, false) : rootProps, 'VideoChipset', 'Video Chipset')
+        ? [extractNodeProps(videoEl, false)]
         : [];
 
   const parsedGpus: ParsedHwinfoGpu[] = [];
@@ -1466,28 +1688,39 @@ export function parseHwinfoXml(
       }
     }
 
-    const vramGb = parseVramGb(
-      getProp(
-        bag,
-        'VideoMemory',
-        'Video Memory',
-        'MemorySize',
-        'DedicatedVideoMemory',
-      ),
+    const vramRaw = getProp(
+      bag,
+      'VideoMemory',
+      'Video Memory',
+      'MemorySize',
+      'DedicatedVideoMemory',
     );
-    const vramType = getProp(
+    const vramGb = parseVramGb(vramRaw);
+    let vramType = getProp(
       bag,
       'VideoMemoryType',
       'MemoryType',
       'Memory Type',
     );
-    const busInterface = getProp(
+    if (!vramType && vramRaw) {
+      const vtMatch = vramRaw.match(
+        /\b(GDDR\dX?|HBM\d?E?|LPDDR\dX?|DDR\dL?|SDRAM|SGRAM|VRAM|EDO)\b/i,
+      );
+      if (vtMatch) vramType = vtMatch[1].toUpperCase();
+    }
+
+    const rawBus = getProp(
       bag,
       'VideoBus',
       'Video Bus',
       'BusInterface',
       'Interface',
     );
+    const busInterface = rawBus
+      ? rawBus
+          .replace(/^PCIe\s+v(\d+\.\d+)\s+(x\d+).*$/i, 'PCIe $1 $2')
+          .trim()
+      : null;
     const architecture = getProp(
       bag,
       'VideoChipsetCodename',
@@ -1498,7 +1731,13 @@ export function parseHwinfoXml(
     const processNm = parseNumber(getProp(bag, 'Process', 'Lithography'));
     const tdpW = parseNumber(getProp(bag, 'TDP', 'BoardPower'));
 
-    const integrated = isIntegratedGpu(brand, name, rawCardName);
+    const explicitGpuType = getProp(bag, 'GPUType', 'GPU Type');
+    const integrated =
+      explicitGpuType?.toLowerCase() === 'discrete'
+        ? false
+        : explicitGpuType?.toLowerCase() === 'integrated'
+          ? true
+          : isIntegratedGpu(brand, name, rawCardName);
     const isMobile = /\b(mobile|laptop|max-q|\d{3,4}m)\b/i.test(
       `${rawChipset} ${rawCardName ?? ''}`,
     );
@@ -1532,19 +1771,16 @@ export function parseHwinfoXml(
   const discreteGpu = parsedGpus.find((g) => !g.isIntegrated) ?? null;
   const integratedGpu = parsedGpus.find((g) => g.isIntegrated) ?? null;
 
-  // 4. Memory parsing
-  const memNode = allNodes.find(
-    (n) =>
-      n.tagName === 'memory' ||
-      n.nodeName.toLowerCase() === 'memory' ||
-      n.nodeName.toLowerCase().includes('system memory'),
-  );
-  const memProps = memNode?.props ?? rootProps;
+  // 4. Memory parsing (scoped to <MEMORY> SPD rows; fallback to SMBIOS Memory Devices if empty)
+  const memEl = findSectionElement(computerEl, 'memory');
+  const memProps = memEl ? extractNodeProps(memEl, false) : rootProps;
   const totalMemRaw =
     getProp(
       memProps,
       'TotalMemorySize',
       'Total Memory Size',
+      'TotalMemorySizeMB',
+      'Total Memory Size [MB]',
       'MemorySize',
       'TotalPhysicalMemory',
     ) ?? getProp(rootProps, 'TotalMemorySize', 'Total Memory Size');
@@ -1553,38 +1789,31 @@ export function parseHwinfoXml(
     totalRamGb = Math.max(1, Math.round(totalRamGb));
   }
 
-  const dimmNodes = allNodes.filter((n) => {
-    const nm = n.nodeName.toLowerCase();
-    const t = n.tagName;
-    return (
-      t === 'memorymodule' ||
-      t === 'dimm' ||
-      nm.includes('row:') ||
-      nm.includes('dimm') ||
-      nm.includes('so-dimm') ||
-      nm.includes('memory module') ||
-      Boolean(
-        getProp(
-          n.props,
-          'ModuleSize',
-          'Module Size',
-          'MemoryType',
-          'ModulePartNumber',
-          'Module Part Number',
-        ),
-      )
-    );
-  });
+  const memSpdNodes = memEl ? getDirectSubNodes(memEl) : [];
+  const dimmNodes =
+    memSpdNodes.length > 0
+      ? memSpdNodes
+      : moboSubNodes.filter((n) => n.nodeName.toLowerCase() === 'memory device');
 
   const modules: ParsedHwinfoRamModule[] = [];
   for (const dn of dimmNodes) {
     const sizeGb = parseVramGb(
-      getProp(dn.props, 'ModuleSize', 'Module Size', 'Size', 'Capacity'),
+      getProp(
+        dn.props,
+        'ModuleSize',
+        'Module Size',
+        'DeviceSize',
+        'Device Size',
+        'Size',
+        'Capacity',
+      ),
     );
     const modTypeRaw = getProp(
       dn.props,
       'MemoryType',
       'Memory Type',
+      'DeviceType',
+      'Device Type',
       'ModuleType',
       'Type',
     );
@@ -1592,6 +1821,8 @@ export function parseHwinfoXml(
       dn.props,
       'MemorySpeed',
       'Memory Speed',
+      'ConfiguredMemorySpeed',
+      'Configured Memory Speed',
       'MemoryClock',
       'Memory Clock',
       'MaxClock',
@@ -1616,7 +1847,15 @@ export function parseHwinfoXml(
       'PartNumber',
       'Part Number',
     );
-    const modForm = getProp(dn.props, 'FormFactor', 'Form Factor', 'ModuleType');
+    const modForm = getProp(
+      dn.props,
+      'FormFactor',
+      'Form Factor',
+      'DeviceFormFactor',
+      'Device Form Factor',
+      'ModuleType',
+      'Module Type',
+    );
 
     const ramTypeMatch = `${modTypeRaw ?? ''} ${modDesc ?? ''} ${dn.nodeName}`.match(
       /\b(LPDDR5X|LPDDR5|LPDDR4X|LPDDR4|DDR5|DDR4|DDR3L|DDR3|DDR2|DDR|SDRAM)\b/i,
@@ -1663,6 +1902,13 @@ export function parseHwinfoXml(
     if (sum > 0) totalRamGb = sum;
   }
 
+  const distinctBrands = new Set(
+    modules.map((m) => m.brand).filter((b): b is string => Boolean(b)),
+  );
+  const distinctParts = new Set(
+    modules.map((m) => m.partNumber).filter((p): p is string => Boolean(p)),
+  );
+
   const parsedRam: ParsedHwinfoRam | null =
     totalRamGb || aggType || aggSpeed || modules.length > 0
       ? {
@@ -1671,18 +1917,25 @@ export function parseHwinfoXml(
           speedMhz: aggSpeed,
           pcRating: aggPc,
           modulesCount: modules.length > 0 ? modules.length : null,
-          brand: modules.find((m) => m.brand)?.brand ?? null,
-          partNumber: modules.find((m) => m.partNumber)?.partNumber ?? null,
+          brand:
+            distinctBrands.size === 1
+              ? (Array.from(distinctBrands)[0] ?? null)
+              : null,
+          partNumber:
+            distinctParts.size === 1
+              ? (Array.from(distinctParts)[0] ?? null)
+              : null,
           isMobile: modules.some((m) => m.isMobile),
           modules,
         }
       : null;
 
-  // 5. Storage Drives parsing
-  const driveNodes = allNodes.filter((n) => {
-    const t = n.tagName;
-    const nm = n.nodeName.toLowerCase();
-    const hasDriveProp = Boolean(
+  // 5. Storage Drives parsing (scoped to <DRIVES>)
+  const drivesEl = findSectionElement(computerEl, 'drives');
+  const driveNodes = (
+    drivesEl ? getDescendantSubNodes(drivesEl) : allNodes
+  ).filter((n) =>
+    Boolean(
       getProp(
         n.props,
         'DriveModel',
@@ -1691,25 +1944,13 @@ export function parseHwinfoXml(
         'DiskModel',
         'Model',
       ),
-    );
-    return (
-      hasDriveProp &&
-      (t === 'drive' ||
-        t === 'disk' ||
-        t === 'atadrive' ||
-        t === 'nvmedrive' ||
-        t === 'scsidrive' ||
-        nm.includes('drive #') ||
-        nm.includes('nvme') ||
-        nm.includes('s-ata') ||
-        nm.includes('sata') ||
-        nm.includes('eide') ||
-        nm.includes('atapi') ||
-        nm.includes('scsi'))
-    );
-  });
+    ),
+  );
 
-  const parsedDrives: ParsedHwinfoDrive[] = [];
+  const parsedDrivesWithLetters: Array<{
+    drive: ParsedHwinfoDrive;
+    letters: string | null;
+  }> = [];
   const seenDrives = new Set<string>();
 
   for (const dn of driveNodes) {
@@ -1727,6 +1968,8 @@ export function parseHwinfoXml(
       dn.props,
       'DriveCapacity',
       'Drive Capacity',
+      'DriveCapacityMB',
+      'Drive Capacity [MB]',
       'Capacity',
       'Size',
     );
@@ -1736,31 +1979,66 @@ export function parseHwinfoXml(
       'Drive Controller',
       'Interface',
       'BusType',
+      'ATATransportVersionSupported',
+      'ATA Transport Version Supported',
     );
     const mediaType = getProp(
       dn.props,
       'MediaRotationRate',
+      'Media Rotation Rate',
       'MediaType',
       'NominalMediaRotationRate',
+    );
+    const nominalFormFactor = getProp(
+      dn.props,
+      'NominalFormFactor',
+      'Nominal Form Factor',
       'FormFactor',
       'DriveFormFactor',
     );
-    const serial = getProp(dn.props, 'DriveSerialNumber', 'SerialNumber');
+    const deviceTypeRaw = getProp(dn.props, 'DeviceType', 'Device Type');
+    const canRead = getProp(dn.props, 'Drivecanread', 'Drive can read');
+    const canWrite = getProp(dn.props, 'Drivecanwrite', 'Drive can write');
+    const removableProp = getProp(
+      dn.props,
+      'RemovableDrive',
+      'Removable Drive',
+    );
+    const driveLetters = getProp(
+      dn.props,
+      'DriveLetters',
+      'Drive Letter(s)',
+    );
+    const serial = getProp(
+      dn.props,
+      'DriveSerialNumber',
+      'Drive Serial Number',
+      'SerialNumber',
+    );
 
     const dedupeKey = `${rawModel}|${serial ?? capRaw ?? ''}`.toLowerCase();
     if (seenDrives.has(dedupeKey)) continue;
     seenDrives.add(dedupeKey);
 
-    const combinedStr = `${rawModel} ${controller ?? ''} ${dn.nodeName} ${mediaType ?? ''}`;
+    const combinedStr = `${rawModel} ${controller ?? ''} ${dn.nodeName} ${mediaType ?? ''} ${nominalFormFactor ?? ''}`;
     let filterReason: string | null = null;
-    for (const pat of OPTICAL_OR_REMOVABLE_PATTERNS) {
-      if (pat.re.test(combinedStr)) {
-        filterReason = pat.reason;
-        break;
+    if (
+      /\b(cd|dvd|bd|blu-?ray|optical)\b/i.test(deviceTypeRaw ?? '') ||
+      Boolean(canRead || canWrite)
+    ) {
+      filterReason = 'Optical drive';
+    } else if (removableProp?.toLowerCase() === 'present') {
+      filterReason = 'Removable drive';
+    } else {
+      for (const pat of OPTICAL_OR_REMOVABLE_PATTERNS) {
+        if (pat.re.test(combinedStr)) {
+          filterReason = pat.reason;
+          break;
+        }
       }
-    }
-    if (!filterReason && /\busb\b/i.test(controller ?? '')) {
-      filterReason = 'USB storage';
+      if (!filterReason && /\busb\b/i.test(controller ?? '')) {
+        filterReason = 'USB storage';
+      }
     }
 
     const { brand, model, modelNumber } = inferDriveBrandAndModel(rawModel);
@@ -1771,51 +2049,79 @@ export function parseHwinfoXml(
       formFactor = 'M.2 NVMe';
     } else if (/m\.2/i.test(combinedStr)) {
       formFactor = 'M.2 SATA';
-    } else if (/solid\s*state|ssd|non-rotating/i.test(mediaType ?? '') || /\bssd\b/i.test(rawModel)) {
-      formFactor = '2.5" SATA SSD';
+    } else if (
+      /solid\s*state|ssd|non-rotating/i.test(mediaType ?? '') ||
+      /\bssd\b/i.test(rawModel)
+    ) {
+      formFactor = /3\.5/.test(nominalFormFactor ?? '')
+        ? '3.5" SATA SSD'
+        : '2.5" SATA SSD';
     } else if (/\b(5400|7200|10000|15000)\s*rpm\b/i.test(mediaType ?? '')) {
-      formFactor = '3.5" SATA HDD';
+      formFactor = /2\.5/.test(nominalFormFactor ?? '')
+        ? '2.5" SATA HDD'
+        : '3.5" SATA HDD';
     } else if (/\b(ide|pata|eide|udma)\b/i.test(controller ?? '')) {
       formFactor = 'IDE HDD';
-    } else if (/\bsata\b/i.test(controller ?? '')) {
-      formFactor = 'SATA';
+    } else if (/\bsata|serial\s*ata\b/i.test(controller ?? '')) {
+      formFactor = nominalFormFactor ? `${nominalFormFactor} SATA` : 'SATA';
     } else if (/\bscsi|sas\b/i.test(controller ?? '')) {
       formFactor = 'SCSI / SAS';
     }
 
-    parsedDrives.push({
-      rawModel,
-      brand,
-      model,
-      modelNumber,
-      capacityGb,
-      formFactor,
-      interfaceType: controller,
-      isRemovableOrOptical: filterReason !== null,
-      filterReason,
-      isPrimary: false,
+    parsedDrivesWithLetters.push({
+      drive: {
+        rawModel,
+        brand,
+        model,
+        modelNumber,
+        capacityGb,
+        formFactor,
+        interfaceType: controller,
+        isRemovableOrOptical: filterReason !== null,
+        filterReason,
+        isPrimary: false,
+      },
+      letters: driveLetters,
     });
   }
 
-  const firstFixed = parsedDrives.find((d) => !d.isRemovableOrOptical);
-  if (firstFixed) firstFixed.isPrimary = true;
+  const parsedDrives = parsedDrivesWithLetters.map((item) => item.drive);
+  const primaryCandidate =
+    parsedDrivesWithLetters.find(
+      (item) =>
+        !item.drive.isRemovableOrOptical &&
+        /\bC:/i.test(item.letters ?? ''),
+    ) ??
+    parsedDrivesWithLetters.find((item) => !item.drive.isRemovableOrOptical);
+  if (primaryCandidate) primaryCandidate.drive.isPrimary = true;
 
-  // 6. Wi-Fi parsing
-  const netNodes = allNodes.filter((n) => {
-    const t = n.tagName;
-    const nm = n.nodeName.toLowerCase();
-    return (
-      t === 'network' ||
-      t === 'nic' ||
-      t === 'networkadapter' ||
-      nm.includes('network card') ||
-      nm.includes('wi-fi') ||
-      nm.includes('wifi') ||
-      nm.includes('wireless') ||
-      nm.includes('802.11') ||
-      nm.includes('wlan')
-    );
-  });
+  // 6. Wi-Fi & Bluetooth parsing (scoped to <NETWORK> + Bluetooth in <PORTS>/<BUS>)
+  let bluetoothVersion: string | null = null;
+  for (const n of allNodes) {
+    const label = `${n.nodeName} ${getProp(n.props, 'ProductName', 'DriverDescription') ?? ''}`;
+    const btMatch = label.match(/bluetooth\s*(?:v|ver\.?\s*)?(\d+(?:\.\d+)?)/i);
+    if (btMatch) {
+      bluetoothVersion = btMatch[1];
+      break;
+    }
+  }
+
+  const netEl = findSectionElement(computerEl, 'network');
+  const netNodes = netEl
+    ? getDirectSubNodes(netEl)
+    : allNodes.filter((n) => {
+        const t = n.tagName;
+        const nm = n.nodeName.toLowerCase();
+        return (
+          t === 'network' ||
+          t === 'nic' ||
+          t === 'networkadapter' ||
+          nm.includes('wi-fi') ||
+          nm.includes('wifi') ||
+          nm.includes('wireless') ||
+          nm.includes('802.11')
+        );
+      });
 
   let parsedWifi: ParsedHwinfoWifi | null = null;
   for (const nn of netNodes) {
@@ -1825,7 +2131,8 @@ export function parseHwinfoXml(
         'NetworkCard',
         'Network Card',
         'AdapterName',
-        'Description',
+        'DriverDescription',
+        'Driver Description',
         'DeviceName',
       ) ?? nn.nodeName;
     if (!rawName) continue;
@@ -1838,17 +2145,30 @@ export function parseHwinfoXml(
       );
     if (!looksWireless) continue;
 
+    const driverDesc = getProp(
+      nn.props,
+      'DriverDescription',
+      'Driver Description',
+    );
     const brand = normalizeManufacturer(rawName) || 'Unknown';
-    const stripped = rawName
+    const stripped = (driverDesc || rawName)
       .replace(/\(R\)/gi, '')
       .replace(/\(TM\)/gi, '')
-      .replace(/^(intel|qualcomm\s*atheros|qualcomm|atheros|mediatek|realtek|broadcom|killer)\s+/i, '')
+      .replace(
+        /^(intel|qualcomm\s*atheros|qualcomm|atheros|mediatek|realtek|broadcom|killer)\s+/i,
+        '',
+      )
       .replace(/\s+/g, ' ')
       .trim();
-    const modelMatch = stripped.match(
+    const modelMatch = rawName.match(
       /\b(BE\d{3}|AX\d{3,4}|AC[\s-]?\d{4}|MT\d{4}|RZ\d{3}|QCNFA\d{3}|RTL\d{4}[A-Z]*|BCM\d{4,5}|AR\d{4}|N\s*\d{4})\b/i,
     );
     const model = modelMatch ? modelMatch[1].toUpperCase() : stripped;
+
+    let formFactor: string | null = null;
+    if (/\bhmc\b/i.test(rawName)) formFactor = 'Mini PCIe (HMC)';
+    else if (/\bm\.?2\b/i.test(rawName)) formFactor = 'M.2';
+    else if (/\busb\b/i.test(rawName)) formFactor = 'USB';
 
     parsedWifi = {
       rawName,
@@ -1856,30 +2176,33 @@ export function parseHwinfoXml(
       product: stripped !== model ? stripped : null,
       model,
       wifiStandard: inferWifiStandard(rawName),
-      formFactor: /\busb\b/i.test(rawName) ? 'USB' : null,
+      bluetoothVersion,
+      formFactor,
     };
     break;
   }
 
-  // 7. Monitor / Display parsing
-  const monitorNodes = allNodes.filter((n) => {
-    const t = n.tagName;
-    const nm = n.nodeName.toLowerCase();
-    return (
-      t === 'monitor' ||
-      nm.startsWith('monitor') ||
-      Boolean(
-        getProp(
-          n.props,
-          'MonitorName',
-          'Monitor Name',
-          'MaximumResolution',
-          'MaxResolution',
-          'SupportedResolution',
-        ),
-      )
-    );
-  });
+  // 7. Monitor / Display parsing (scoped to <MONITOR>)
+  const monEl = findSectionElement(computerEl, 'monitor');
+  const monitorNodes = monEl
+    ? getDirectSubNodes(monEl)
+    : allNodes.filter((n) => {
+        const t = n.tagName;
+        const nm = n.nodeName.toLowerCase();
+        return (
+          t === 'monitor' ||
+          nm.startsWith('monitor') ||
+          Boolean(
+            getProp(
+              n.props,
+              'MonitorName',
+              'Monitor Name',
+              'MaximumResolution',
+              'MaxResolution',
+            ),
+          )
+        );
+      });
 
   let parsedDisplay: ParsedHwinfoDisplay | null = null;
   for (const mn of monitorNodes) {
@@ -1893,6 +2216,24 @@ export function parseHwinfoXml(
       'CurrentResolution',
       'MaxResolution',
     );
+    const resMatch = resRaw?.match(/(\d{3,4})\s*[x×]\s*(\d{3,4})/i);
+    let screenResolution = resMatch ? `${resMatch[1]}x${resMatch[2]}` : null;
+
+    if (!screenResolution) {
+      let bestPixels = 0;
+      for (const key of mn.props.rawMap.keys()) {
+        const km = key.match(/^(\d{3,4})x(\d{3,4})$/);
+        if (km) {
+          const w = Number.parseInt(km[1], 10);
+          const h = Number.parseInt(km[2], 10);
+          if (w >= 640 && h >= 480 && w * h > bestPixels) {
+            bestPixels = w * h;
+            screenResolution = `${w}x${h}`;
+          }
+        }
+      }
+    }
+
     const sizeRaw = getProp(
       mn.props,
       'MonitorSize',
@@ -1900,20 +2241,33 @@ export function parseHwinfoXml(
       'ScreenSize',
       'MaxImageSize',
     );
-    const resMatch = resRaw?.match(/(\d{3,4})\s*[x×]\s*(\d{3,4})/i);
-    const screenResolution = resMatch ? `${resMatch[1]}x${resMatch[2]}` : null;
-
     let screenSizeInches: number | null = null;
     if (sizeRaw) {
       const inchMatch = sizeRaw.match(/(\d+(?:\.\d+)?)\s*(?:inch|in|")/i);
-      const cmPairMatch = sizeRaw.match(/(\d+(?:\.\d+)?)\s*cm\s*[x×]\s*(\d+(?:\.\d+)?)\s*cm/i);
+      const cmPairMatch = sizeRaw.match(
+        /(\d+(?:\.\d+)?)\s*cm\s*[x×]\s*(\d+(?:\.\d+)?)\s*cm/i,
+      );
       if (inchMatch) {
-        screenSizeInches = Math.round(Number.parseFloat(inchMatch[1]) * 10) / 10;
+        screenSizeInches =
+          Math.round(Number.parseFloat(inchMatch[1]) * 10) / 10;
       } else if (cmPairMatch) {
         const w = Number.parseFloat(cmPairMatch[1]);
         const h = Number.parseFloat(cmPairMatch[2]);
         const diagInches = Math.sqrt(w * w + h * h) / 2.54;
-        if (diagInches > 8 && diagInches < 60) {
+        if (diagInches > 8 && diagInches < 120) {
+          screenSizeInches = Math.round(diagInches * 10) / 10;
+        }
+      }
+    } else {
+      const hCm = parseNumber(
+        getProp(mn.props, 'MaxHorizontalSize', 'Max. Horizontal Size'),
+      );
+      const vCm = parseNumber(
+        getProp(mn.props, 'MaxVerticalSize', 'Max. Vertical Size'),
+      );
+      if (hCm && vCm && hCm > 10 && vCm > 8) {
+        const diagInches = Math.sqrt(hCm * hCm + vCm * vCm) / 2.54;
+        if (diagInches > 8 && diagInches < 120) {
           screenSizeInches = Math.round(diagInches * 10) / 10;
         }
       }
@@ -1964,7 +2318,7 @@ export function parseHwinfoXml(
     hwinfoVersion,
     computerName,
     osName,
-    systemManufacturer: systemManufacturer ? normalizeManufacturer(systemManufacturer) : null,
+    systemManufacturer,
     systemModel,
     chassisType,
     biosVersion,
