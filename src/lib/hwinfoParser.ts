@@ -221,6 +221,21 @@ const IGNORED_NETWORK_PATTERNS = [
   'bluetooth device (personal area network)',
   'ras async',
   'kernel debug',
+  'xbox',
+  'wireless controller',
+  'wireless receiver',
+  'wireless headset',
+  'wireless mouse',
+  'wireless keyboard',
+  'unifying',
+  'lightspeed',
+  'slipstream',
+  'wi-fi direct',
+  'wifi direct',
+  'hosted network',
+  'remote ndis',
+  'apple mobile device',
+  'bluetooth',
 ];
 
 const OPTICAL_OR_REMOVABLE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
@@ -2045,19 +2060,37 @@ export function parseHwinfoXml(
     ? getDirectSubNodes(netEl)
     : allNodes.filter((n) => {
         const t = n.tagName;
-        const nm = n.nodeName.toLowerCase();
+        const devClass = getProp(n.props, 'DeviceClass', 'Device Class') ?? '';
+        const hwId =
+          getProp(n.props, 'HardwareID', 'Hardware ID', 'DeviceInstanceId') ??
+          '';
         return (
           t === 'network' ||
           t === 'nic' ||
           t === 'networkadapter' ||
-          nm.includes('wi-fi') ||
-          nm.includes('wifi') ||
-          nm.includes('wireless') ||
-          nm.includes('802.11')
+          (/network adapter/i.test(devClass) && /^pci\\/i.test(hwId))
         );
       });
 
+  const KNOWN_WIFI_VENDORS = new Set([
+    'Intel',
+    'Qualcomm Atheros',
+    'MediaTek',
+    'Realtek',
+    'Broadcom',
+    'Killer',
+    'ASUS',
+    'Gigabyte',
+    'MSI',
+    'TP-Link',
+    'Netgear',
+    'Linksys',
+    'D-Link',
+  ]);
+
   let parsedWifi: ParsedHwinfoWifi | null = null;
+  let bestWifiScore = -Infinity;
+
   for (const nn of netNodes) {
     const rawName =
       getProp(
@@ -2070,20 +2103,24 @@ export function parseHwinfoXml(
         'DeviceName',
       ) ?? nn.nodeName;
     if (!rawName) continue;
-    const lower = rawName.toLowerCase();
-    if (IGNORED_NETWORK_PATTERNS.some((p) => lower.includes(p))) continue;
-
-    const looksWireless =
-      /\b(wi-?fi|wifi|wireless|wlan|802\.11|ax\d{3}|be\d{3}|ac\s*-?\d{4}|centrino|killer\s+(1[56]\d{2}|ax)|mediatek\s+rz\d{3}|mt79\d{2})\b/i.test(
-        rawName,
-      );
-    if (!looksWireless) continue;
 
     const driverDesc = getProp(
       nn.props,
       'DriverDescription',
       'Driver Description',
     );
+    const combined = `${rawName} ${driverDesc ?? ''} ${nn.nodeName}`;
+    const lower = combined.toLowerCase();
+    if (IGNORED_NETWORK_PATTERNS.some((p) => lower.includes(p))) continue;
+
+    const looksWireless =
+      /\b(wi-?fi|wifi|wireless|wlan|802\.11|ax\d{3}|be\d{3}|ac\s*-?\d{4}|centrino|killer\s+(1[56]\d{2}|ax)|mediatek\s+rz\d{3}|mt79\d{2})\b/i.test(
+        combined,
+      );
+    if (!looksWireless) continue;
+
+    const hwId =
+      getProp(nn.props, 'HardwareID', 'Hardware ID', 'DeviceInstanceId') ?? '';
     const brand = normalizeManufacturer(rawName) || 'Unknown';
     const stripped = (driverDesc || rawName)
       .replace(/\(R\)/gi, '')
@@ -2094,26 +2131,39 @@ export function parseHwinfoXml(
       )
       .replace(/\s+/g, ' ')
       .trim();
-    const modelMatch = rawName.match(
+    const modelMatch = combined.match(
       /\b(BE\d{3}|AX\d{3,4}|AC[\s-]?\d{4}|MT\d{4}|RZ\d{3}|QCNFA\d{3}|RTL\d{4}[A-Z]*|BCM\d{4,5}|AR\d{4}|N\s*\d{4})\b/i,
     );
     const model = modelMatch ? modelMatch[1].toUpperCase() : stripped;
+    const wifiStandard = inferWifiStandard(combined);
 
     let formFactor: string | null = null;
-    if (/\bhmc\b/i.test(rawName)) formFactor = 'Mini PCIe (HMC)';
-    else if (/\bm\.?2\b/i.test(rawName)) formFactor = 'M.2';
-    else if (/\busb\b/i.test(rawName)) formFactor = 'USB';
+    if (/\bhmc\b/i.test(combined)) formFactor = 'Mini PCIe (HMC)';
+    else if (/\bm\.?2\b/i.test(combined)) formFactor = 'M.2';
+    else if (/\busb\b/i.test(combined) || /^usb\\/i.test(hwId)) {
+      formFactor = 'USB';
+    }
 
-    parsedWifi = {
-      rawName,
-      brand,
-      product: stripped !== model ? stripped : null,
-      model,
-      wifiStandard: inferWifiStandard(rawName),
-      bluetoothVersion,
-      formFactor,
-    };
-    break;
+    let score = 0;
+    if (/^pci\\/i.test(hwId)) score += 50;
+    else if (/^usb\\/i.test(hwId)) score -= 35;
+    if (wifiStandard !== null) score += 30;
+    if (/\b(wi-?fi|wifi|802\.11|wlan)\b/i.test(combined)) score += 25;
+    if (KNOWN_WIFI_VENDORS.has(brand)) score += 20;
+    if (modelMatch) score += 15;
+
+    if (score > bestWifiScore) {
+      bestWifiScore = score;
+      parsedWifi = {
+        rawName,
+        brand,
+        product: stripped !== model ? stripped : null,
+        model,
+        wifiStandard,
+        bluetoothVersion,
+        formFactor,
+      };
+    }
   }
 
   // 7. Monitor / Display parsing (scoped to <MONITOR>)
