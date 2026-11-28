@@ -1,6 +1,7 @@
 import {
   Cpu,
   Download,
+  FileCode2,
   Gamepad2,
   GitCompare,
   Lock,
@@ -8,7 +9,6 @@ import {
   Monitor,
   Plus,
   ShieldCheck,
-  Upload,
 } from 'lucide-react';
 import type { AppTab } from '../types/database';
 
@@ -29,7 +29,7 @@ const TABS: { id: AppTab; label: string; icon: typeof Monitor }[] = [
   { id: 'compare', label: 'Comparison Matrix', icon: GitCompare },
   { id: 'parts', label: 'Parts Catalog', icon: Cpu },
   { id: 'steam', label: 'Steam Compatibility', icon: Gamepad2 },
-  { id: 'import', label: 'Import', icon: Upload },
+  { id: 'import', label: 'HWiNFO Import', icon: FileCode2 },
 ];
 
 export function Header({

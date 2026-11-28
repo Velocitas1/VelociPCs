@@ -156,12 +156,6 @@ export const PCI_SUBSYS_VENDOR_MAP: Record<string, string> = {
   '10DE': 'NVIDIA',
   '1002': 'AMD',
   '8086': 'Intel',
-  '121A': '3dfx',
-  '102B': 'Matrox',
-  '5333': 'S3',
-  '1039': 'SiS',
-  '1106': 'VIA',
-  '10B9': 'ALi',
   '1414': 'Microsoft',
   '1558': 'Clevo',
   '144D': 'Samsung',
@@ -239,8 +233,8 @@ const OPTICAL_OR_REMOVABLE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
     reason: 'USB / card reader',
   },
   {
-    re: /\b(floppy|3\.5"\s*1\.44|ls-120|zip\s*100|zip\s*250|virtual\s+disk|msft\s+virtual|ramdisk|imdisk|iscsi)\b/i,
-    reason: 'Removable / virtual media',
+    re: /\b(virtual\s+disk|msft\s+virtual|ramdisk|imdisk|iscsi)\b/i,
+    reason: 'Virtual / network media',
   },
 ];
 
@@ -271,39 +265,10 @@ function isPlaceholderValue(val: string | null | undefined): boolean {
 }
 
 /**
- * Decode raw HWiNFO XML file bytes, handling UTF-8, UTF-16 BOM, and Windows-1252.
+ * Read a modern HWiNFO64 XML report file as UTF-8 text.
  */
 export async function decodeHwinfoXmlFile(file: File): Promise<string> {
-  const buf = await file.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-
-  if (bytes.length >= 2) {
-    if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-      return new TextDecoder('utf-16le').decode(bytes);
-    }
-    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-      return new TextDecoder('utf-16be').decode(bytes);
-    }
-  }
-
-  let utf8Text = '';
-  try {
-    utf8Text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
-  }
-
-  const head = utf8Text.slice(0, 260).toLowerCase();
-  if (
-    head.includes('encoding="iso-8859-1"') ||
-    head.includes("encoding='iso-8859-1'") ||
-    head.includes('encoding="windows-1252"') ||
-    head.includes("encoding='windows-1252'")
-  ) {
-    return new TextDecoder('windows-1252').decode(bytes);
-  }
-
-  return utf8Text;
+  return file.text();
 }
 
 function sanitizeXmlString(raw: string): string {
@@ -364,44 +329,23 @@ function extractNodeProps(el: Element, includeNestedSubnodes = false): PropBag {
   const bag = createPropBag();
 
   const walk = (node: Element, depth: number) => {
-    for (const attr of Array.from(node.attributes)) {
-      if (attr.name.toLowerCase() !== 'name' && attr.value) {
-        addProp(bag, attr.name, attr.value);
-      }
-    }
-
     const tag = node.tagName;
     const lowerTag = tag.toLowerCase();
 
     if (lowerTag === 'property') {
-      const entryEl = Array.from(node.children).find((c) => {
-        const ct = c.tagName.toLowerCase();
-        return ct === 'entry' || ct === 'name' || ct === 'key';
-      });
+      const entryEl = Array.from(node.children).find(
+        (c) => c.tagName.toLowerCase() === 'entry',
+      );
       const valEl = Array.from(node.children).find((c) => {
         const ct = c.tagName.toLowerCase();
-        return ct === 'description' || ct === 'value' || ct === 'data';
+        return ct === 'description' || ct === 'value';
       });
-      const attrName =
-        node.getAttribute('name') ||
-        node.getAttribute('Name') ||
-        entryEl?.textContent;
-      const valText =
-        valEl?.textContent ??
-        node.getAttribute('value') ??
-        node.getAttribute('Value');
+      const attrName = entryEl?.textContent;
+      const valText = valEl?.textContent;
       if (attrName && valText) {
         addProp(bag, attrName, valText);
       }
       return;
-    }
-
-    if (lowerTag === 'entry') {
-      const attrName = node.getAttribute('name') || node.getAttribute('Name');
-      if (attrName && node.children.length === 0 && node.textContent) {
-        addProp(bag, attrName, node.textContent);
-        return;
-      }
     }
 
     if (node.children.length === 0) {
@@ -648,12 +592,20 @@ function cleanCpuBrandAndName(raw: string): { brand: string; name: string } {
   const lower = cleaned.toLowerCase();
   let brand = 'Unknown';
   if (lower.includes('intel')) brand = 'Intel';
-  else if (lower.includes('amd') || lower.includes('ryzen') || lower.includes('phenom') || lower.includes('athlon') || lower.includes('fx-') || lower.includes('epyc') || lower.includes('threadripper') || lower.includes('sempron') || lower.includes('opteron')) brand = 'AMD';
-  else if (lower.includes('via')) brand = 'VIA';
-  else if (lower.includes('cyrix')) brand = 'Cyrix';
+  else if (
+    lower.includes('amd') ||
+    lower.includes('ryzen') ||
+    lower.includes('phenom') ||
+    lower.includes('athlon') ||
+    lower.includes('fx-') ||
+    lower.includes('epyc') ||
+    lower.includes('threadripper')
+  ) {
+    brand = 'AMD';
+  }
 
   let name = cleaned
-    .replace(/^(intel|amd|via|cyrix)\s+/i, '')
+    .replace(/^(intel|amd)\s+/i, '')
     .replace(/@\s*\d+(?:\.\d+)?\s*[gm]hz.*$/i, '')
     .replace(/\b\d+-core\s+processor\b/i, '')
     .replace(/\bwith\s+radeon\s+.*$/i, '')
@@ -709,23 +661,17 @@ function cleanGpuBrandAndName(raw: string): { brand: string; name: string } {
     .trim();
   const lower = cleaned.toLowerCase();
   let brand = 'Unknown';
-  if (lower.includes('nvidia') || lower.includes('geforce') || lower.includes('quadro') || lower.includes('rtx') || lower.includes('gtx') || lower.includes('gts') || lower.includes('nvs') || lower.includes('tesla') || lower.includes('riva') || lower.includes('tnt')) {
+  if (lower.includes('nvidia') || lower.includes('geforce') || lower.includes('quadro') || lower.includes('rtx') || lower.includes('gtx') || lower.includes('gts') || lower.includes('nvs') || lower.includes('tesla')) {
     brand = 'NVIDIA';
-  } else if (lower.includes('amd') || lower.includes('ati') || lower.includes('radeon') || lower.includes('firepro') || lower.includes('rage')) {
+  } else if (lower.includes('amd') || lower.includes('ati') || lower.includes('radeon') || lower.includes('firepro')) {
     brand = 'AMD';
   } else if (lower.includes('intel') || lower.includes('arc ') || lower.includes('uhd') || lower.includes('iris') || lower.includes('hd graphics') || lower.includes('gma')) {
     brand = 'Intel';
-  } else if (lower.includes('3dfx') || lower.includes('voodoo')) {
-    brand = '3dfx';
-  } else if (lower.includes('matrox')) {
-    brand = 'Matrox';
-  } else if (lower.includes('s3') || lower.includes('savage') || lower.includes('virge')) {
-    brand = 'S3';
   }
 
   let name = cleaned
-    .replace(/^(nvidia|amd\/ati|ati\/amd|amd|ati|intel|3dfx|matrox)\s+/i, '')
-    .replace(/\b(laptop\s+gpu|mobile\s+gpu|graphics\s+adapter|pci-e|agp)\b/gi, '')
+    .replace(/^(nvidia|amd\/ati|ati\/amd|amd|ati|intel)\s+/i, '')
+    .replace(/\b(laptop\s+gpu|mobile\s+gpu|graphics\s+adapter|pci-e)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -781,12 +727,6 @@ export function inferDirectXFromGpu(
     if (/\b(geforce\s*[67]\d{3}|geforce\s*fx|5[2-9]\d{2}|curie|rankine|nv3\d|nv4\d)\b/.test(s)) {
       return { directx_version: '9.0c', directx_feature_level: '9_3' };
     }
-    if (/\b(geforce\s*[34]\d{2,3}|ti\s*4\d{3}|kelvin|nv2\d)\b/.test(s)) {
-      return { directx_version: '8.1', directx_feature_level: null };
-    }
-    if (/\b(geforce\s*256|geforce\s*2|tnt|riva)\b/.test(s)) {
-      return { directx_version: '7.0', directx_feature_level: null };
-    }
   }
 
   // AMD / ATI
@@ -810,12 +750,6 @@ export function inferDirectXFromGpu(
       return /\bx1\d{3}\b/.test(s)
         ? { directx_version: '9.0c', directx_feature_level: '9_3' }
         : { directx_version: '10.1', directx_feature_level: '10_1' };
-    }
-    if (/\b(radeon\s*9[5-8]\d{2}|x[3678]\d{2})\b/.test(s)) {
-      return { directx_version: '9.0b', directx_feature_level: '9_2' };
-    }
-    if (/\b(radeon\s*8500|9[012]\d{2})\b/.test(s)) {
-      return { directx_version: '8.1', directx_feature_level: null };
     }
   }
 

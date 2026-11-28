@@ -496,10 +496,6 @@ export function App() {
                 catalog={catalogContext}
                 isOwner={auth.isOwner}
                 onOpenAuth={() => setAuthModalOpen(true)}
-                onImportComplete={async () => {
-                  await inventory.refresh();
-                  showToast('Inventory synced from CSV');
-                }}
                 onSelectRig={(rigId) => setSelectedRigId(rigId)}
                 onSelectTab={handleSelectTab}
                 onNotify={showToast}

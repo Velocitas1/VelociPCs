@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Cpu,
   FileCode2,
-  FileSpreadsheet,
   ArrowRight,
   Trash2,
   Upload,
@@ -22,14 +21,12 @@ import {
 } from '../lib/hwinfoParser';
 import type { SpareAdjustment } from '../lib/parts';
 import type { AppTab } from '../types/database';
-import { CsvImportView } from './CsvImportView';
 import { HwinfoImportModal } from './HwinfoImportModal';
 
 interface ImportViewProps {
   catalog: InventoryCatalogContext;
   isOwner: boolean;
   onOpenAuth: () => void;
-  onImportComplete: () => Promise<void>;
   onSelectRig: (rigId: number) => void;
   onSelectTab: (tab: AppTab) => void;
   onNotify: (msg: string) => void;
@@ -54,13 +51,11 @@ export function ImportView({
   catalog,
   isOwner,
   onOpenAuth,
-  onImportComplete,
   onSelectRig,
   onSelectTab,
   onNotify,
   saveComputer,
 }: ImportViewProps) {
-  const [subTab, setSubTab] = useState<'hwinfo' | 'csv'>('hwinfo');
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -143,97 +138,61 @@ export function ImportView({
 
   return (
     <div className="space-y-5">
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
-        <button
-          type="button"
-          onClick={() => setSubTab('hwinfo')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            subTab === 'hwinfo'
-              ? 'bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500/40'
-              : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-          }`}
-        >
-          <FileCode2 className="h-4 w-4" />
-          HWiNFO XML Importer
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('csv')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            subTab === 'csv'
-              ? 'bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500/40'
-              : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-          }`}
-        >
-          <FileSpreadsheet className="h-4 w-4" />
-          Transposed CSV Importer
-        </button>
-      </div>
-
-      {subTab === 'csv' ? (
-        <CsvImportView
-          isOwner={isOwner}
-          onOpenAuth={onOpenAuth}
-          onImportComplete={onImportComplete}
-        />
-      ) : (
-        <div className="space-y-5">
-          {/* Upload & Instructions Card */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/75 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-                  <FileCode2 className="h-5 w-5 text-cyan-400" />
-                  HWiNFO32 / HWiNFO64 XML Hardware Importer
-                </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Import hardware reports from Windows 98 through Windows 11 rigs via{' '}
-                  <span className="font-mono text-slate-300">
-                    Save Report → XML
-                  </span>{' '}
-                  or CLI{' '}
-                  <span className="font-mono text-slate-300">
-                    HWiNFO64.exe -r
-                  </span>
-                  . Drop one XML for instant diff/merge, or a whole USB/NAS folder of XMLs for a guided batch queue.
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-[11px] text-slate-400">
-                Preserves PSU, Case, Cooler, Build Date, Notes &amp; 3DMark runs
-              </div>
-            </div>
-
-            <label
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => void handleDrop(e)}
-              className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition ${
-                dragging
-                  ? 'border-cyan-400 bg-cyan-500/10'
-                  : 'border-slate-700 bg-slate-950/60 hover:border-cyan-500/60'
-              }`}
-            >
-              <Upload className="h-7 w-7 text-cyan-400" />
-              <span className="mt-2 text-sm font-medium text-white">
-                Drop one or more HWiNFO XML reports here, or click to browse
+      {/* Upload & Instructions Card */}
+      <div className="rounded-xl border border-slate-800 bg-slate-900/75 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+              <FileCode2 className="h-5 w-5 text-cyan-400" />
+              HWiNFO64 XML Hardware Importer
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Export from HWiNFO64 on Windows 10/11 via{' '}
+              <span className="font-mono text-slate-300">
+                Save Report → XML
+              </span>{' '}
+              (or CLI{' '}
+              <span className="font-mono text-slate-300">
+                HWiNFO64.exe -x
               </span>
-              <span className="mt-1 text-xs text-slate-500">
-                Supports UTF-8 &amp; Windows-1252 legacy XMLs · Auto-matches rigs, PCI Subsys AIBs, and Reference DB specs
-              </span>
-              <input
-                type="file"
-                accept=".xml,text/xml,application/xml"
-                multiple
-                onChange={(e) => void handleFileChange(e)}
-                className="hidden"
-              />
-            </label>
+              ). Drop one XML for instant diff/merge, or multiple XMLs for a guided review queue.
+            </p>
           </div>
+
+          <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-[11px] text-slate-400">
+            Preserves PSU, Case, Cooler, Build Date, Notes &amp; 3DMark runs
+          </div>
+        </div>
+
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => void handleDrop(e)}
+          className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition ${
+            dragging
+              ? 'border-cyan-400 bg-cyan-500/10'
+              : 'border-slate-700 bg-slate-950/60 hover:border-cyan-500/60'
+          }`}
+        >
+          <Upload className="h-7 w-7 text-cyan-400" />
+          <span className="mt-2 text-sm font-medium text-white">
+            Drop one or more HWiNFO64 XML reports here, or click to browse
+          </span>
+          <span className="mt-1 text-xs text-slate-500">
+            Auto-matches rigs, PCI Subsys AIB GPUs, and Reference Catalog specs
+          </span>
+          <input
+            type="file"
+            accept=".xml,text/xml,application/xml"
+            multiple
+            onChange={(e) => void handleFileChange(e)}
+            className="hidden"
+          />
+        </label>
+      </div>
 
           {/* Post-Import Summary */}
           {lastResults.length > 0 ? (
@@ -439,8 +398,6 @@ export function ImportView({
               </div>
             </div>
           ) : null}
-        </div>
-      )}
 
       <HwinfoImportModal
         open={activeIndex !== null && Boolean(activeItem?.report)}
