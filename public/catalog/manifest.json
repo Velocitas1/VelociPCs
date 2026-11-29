@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-11-25T21:14:50.302Z",
+  "generated_at": "2026-11-29T14:39:37.183Z",
   "sources": {
     "dbgpu": "2025.12",
     "rightnow_gpu": "main",
@@ -23,14 +23,14 @@
     "gpu_cards": {
       "file": "gpu_cards.json",
       "count": 9858,
-      "rawBytes": 973239,
-      "gzipBytes": 115388
+      "rawBytes": 974866,
+      "gzipBytes": 115532
     },
     "motherboards": {
       "file": "motherboards.json",
       "count": 8363,
-      "rawBytes": 736270,
-      "gzipBytes": 71001
+      "rawBytes": 740218,
+      "gzipBytes": 71220
     },
     "ram_kits": {
       "file": "ram_kits.json",
@@ -53,14 +53,14 @@
     "cases": {
       "file": "cases.json",
       "count": 8012,
-      "rawBytes": 836970,
-      "gzipBytes": 87857
+      "rawBytes": 837098,
+      "gzipBytes": 87909
     },
     "coolers": {
       "file": "coolers.json",
       "count": 4711,
-      "rawBytes": 607640,
-      "gzipBytes": 50001
+      "rawBytes": 607910,
+      "gzipBytes": 50144
     },
     "wifi_cards": {
       "file": "wifi_cards.json",
