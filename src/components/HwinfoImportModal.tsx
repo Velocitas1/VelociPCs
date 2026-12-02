@@ -540,15 +540,15 @@ export function HwinfoImportModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-5">
       <div className="flex max-h-[93vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
-          <div>
+        <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/30 bg-cyan-500/15 px-2 py-0.5 text-xs font-semibold text-cyan-300">
                 <FileCode2 className="h-3.5 w-3.5" />
                 HWiNFO XML Diff &amp; Merge
               </span>
               {report.fileName ? (
-                <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                <span className="max-w-full truncate rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-slate-300">
                   {report.fileName}
                 </span>
               ) : null}
@@ -583,7 +583,7 @@ export function HwinfoImportModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -810,7 +810,7 @@ export function HwinfoImportModal({
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold text-white">
                       <input
                         type="checkbox"
@@ -837,7 +837,7 @@ export function HwinfoImportModal({
                         referenceEnriched={plan.cpu.referenceEnriched}
                       />
                     </label>
-                    <div className="pl-6 text-[11px] text-slate-400">
+                    <div className="break-words pl-6 text-[11px] text-slate-400">
                       <span>Current: </span>
                       <span className="text-slate-300">
                         {targetRig?.cpu
@@ -889,7 +889,7 @@ export function HwinfoImportModal({
                           };
                         });
                       }}
-                      className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      className="w-full shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white sm:max-w-xs"
                     >
                       {plan.cpu.createPayload ? (
                         <option value="create">
@@ -918,7 +918,7 @@ export function HwinfoImportModal({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold text-white">
                         <input
                           type="checkbox"
@@ -952,7 +952,7 @@ export function HwinfoImportModal({
                           />
                         ) : null}
                       </label>
-                      <div className="pl-6 text-[11px] text-slate-400">
+                      <div className="break-words pl-6 text-[11px] text-slate-400">
                         <span>Current: </span>
                         <span className="text-slate-300">
                           {targetRig?.gpu
@@ -1004,7 +1004,7 @@ export function HwinfoImportModal({
                           };
                         });
                       }}
-                      className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      className="w-full shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white sm:max-w-xs"
                     >
                       {plan.gpu.createPayload ? (
                         <option value="create">
@@ -1033,7 +1033,7 @@ export function HwinfoImportModal({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold text-white">
                         <input
                           type="checkbox"
@@ -1062,7 +1062,7 @@ export function HwinfoImportModal({
                           </span>
                         ) : null}
                       </label>
-                      <div className="pl-6 text-[11px] text-slate-400">
+                      <div className="break-words pl-6 text-[11px] text-slate-400">
                         <span>Current: </span>
                         <span className="text-slate-300">
                           {targetRig?.gpu_card
@@ -1123,7 +1123,7 @@ export function HwinfoImportModal({
                           };
                         });
                       }}
-                      className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      className="w-full shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white sm:max-w-xs"
                     >
                       {plan.gpuCard.createPayload ? (
                         <option value="create">
@@ -1152,7 +1152,7 @@ export function HwinfoImportModal({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold text-white">
                         <input
                           type="checkbox"
@@ -1172,7 +1172,7 @@ export function HwinfoImportModal({
                           referenceEnriched={plan.igpu.referenceEnriched}
                         />
                       </label>
-                      <div className="pl-6 text-[11px] text-slate-400">
+                      <div className="break-words pl-6 text-[11px] text-slate-400">
                         <span>Current: </span>
                         <span className="text-slate-300">
                           {targetRig?.igpu
@@ -1217,7 +1217,7 @@ export function HwinfoImportModal({
                           };
                         });
                       }}
-                      className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      className="w-full shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white sm:max-w-xs"
                     >
                       {plan.igpu.createPayload ? (
                         <option value="create">
@@ -1246,7 +1246,7 @@ export function HwinfoImportModal({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold text-white">
                         <input
                           type="checkbox"
@@ -1266,7 +1266,7 @@ export function HwinfoImportModal({
                           referenceEnriched={plan.motherboard.referenceEnriched}
                         />
                       </label>
-                      <div className="pl-6 text-[11px] text-slate-400">
+                      <div className="break-words pl-6 text-[11px] text-slate-400">
                         <span>Current: </span>
                         <span className="text-slate-300">
                           {[
@@ -1318,7 +1318,7 @@ export function HwinfoImportModal({
                           };
                         });
                       }}
-                      className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      className="w-full shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white sm:max-w-xs"
                     >
                       {plan.motherboard.createPayload ? (
                         <option value="create">
@@ -1346,7 +1346,7 @@ export function HwinfoImportModal({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold text-white">
                         <input
                           type="checkbox"
@@ -1366,7 +1366,7 @@ export function HwinfoImportModal({
                           referenceEnriched={plan.ramKit.referenceEnriched}
                         />
                       </label>
-                      <div className="pl-6 text-[11px] text-slate-400">
+                      <div className="break-words pl-6 text-[11px] text-slate-400">
                         <span>Current: </span>
                         <span className="font-mono text-slate-300">
                           {[
@@ -1433,7 +1433,7 @@ export function HwinfoImportModal({
                             };
                           });
                         }}
-                        className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                        className="w-full shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white sm:max-w-xs"
                       >
                         {plan.ramKit.createPayload ? (
                           <option value="create">
@@ -1472,7 +1472,7 @@ export function HwinfoImportModal({
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs font-semibold text-white">
                         <input
                           type="checkbox"
@@ -1493,7 +1493,7 @@ export function HwinfoImportModal({
                           referenceEnriched={plan.wifiCard.referenceEnriched}
                         />
                       </label>
-                      <div className="pl-6 text-[11px] text-slate-400">
+                      <div className="break-words pl-6 text-[11px] text-slate-400">
                         <span>Current: </span>
                         <span className="text-slate-300">
                           {[targetRig?.wifi_brand, targetRig?.wifi_model]
@@ -1539,7 +1539,7 @@ export function HwinfoImportModal({
                           };
                         });
                       }}
-                      className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      className="w-full shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white sm:max-w-xs"
                     >
                       {plan.wifiCard.createPayload ? (
                         <option value="create">
@@ -1685,7 +1685,7 @@ export function HwinfoImportModal({
                           key={`${item.drive.rawModel}-${idx}`}
                           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/70 px-3 py-2 text-xs"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
                             <input
                               type="checkbox"
                               checked={item.checked}
@@ -1869,24 +1869,24 @@ export function HwinfoImportModal({
                       return (
                         <label
                           key={item.key}
-                          className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-slate-950/60 px-3 py-1.5 text-xs"
+                          className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-slate-950/60 px-3 py-1.5 text-xs"
                         >
-                          <span className="flex items-center gap-2 text-slate-200">
+                          <span className="flex min-w-0 flex-1 items-center gap-2 text-slate-200">
                             <input
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleSwapKey(item.key)}
-                              className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-amber-500"
+                              className="h-3.5 w-3.5 shrink-0 rounded border-slate-600 bg-slate-900 text-amber-500"
                             />
-                            <span className="text-slate-400">
+                            <span className="shrink-0 text-slate-400">
                               {item.slotLabel}:
                             </span>
-                            <span className="font-medium text-white">
+                            <span className="truncate font-medium text-white">
                               {item.partLabel}
                             </span>
                           </span>
                           <span
-                            className={`font-mono text-[11px] font-semibold ${
+                            className={`shrink-0 font-mono text-[11px] font-semibold ${
                               item.delta > 0
                                 ? 'text-emerald-300'
                                 : 'text-amber-300'

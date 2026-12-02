@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { compareBenchmarksNewestFirst } from '../lib/benchmarks';
 import { PART_CATEGORY_META, type SpareAdjustment } from '../lib/parts';
 import {
@@ -102,6 +102,41 @@ function normalizeLinksEntity<
   };
 }
 
+function normalizeGpuCard(card: GpuCard): GpuCard {
+  return {
+    ...normalizeLinksEntity(card),
+    gpu: card.gpu ? normalizeLinksEntity(card.gpu) : null,
+  };
+}
+
+function upsertSorted<T extends { id: number }>(
+  list: T[],
+  item: T,
+  compare: (a: T, b: T) => number,
+): T[] {
+  const exists = list.some((entry) => entry.id === item.id);
+  const next = exists
+    ? list.map((entry) => (entry.id === item.id ? item : entry))
+    : [...list, item];
+  return next.sort(compare);
+}
+
+const compareBrandName = (
+  a: { brand: string; name: string },
+  b: { brand: string; name: string },
+) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name);
+
+const compareBrandModel = (
+  a: { brand: string | null; model: string },
+  b: { brand: string | null; model: string },
+) => (a.brand ?? '').localeCompare(b.brand ?? '') || a.model.localeCompare(b.model);
+
+const compareRamKit = (a: RamKit, b: RamKit) =>
+  (b.capacity_gb ?? -1) - (a.capacity_gb ?? -1) || a.model.localeCompare(b.model);
+
+const comparePsu = (a: Psu, b: Psu) =>
+  a.brand.localeCompare(b.brand) || (b.wattage ?? -1) - (a.wattage ?? -1);
+
 function formatSupabaseError(err: unknown, fallback: string): string {
   if (!err || typeof err !== 'object') {
     return err instanceof Error ? err.message : fallback;
@@ -140,8 +175,9 @@ export function useInventory() {
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { showLoader?: boolean }) => {
     if (!isSupabaseConfigured) {
       setError(
         'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables.',
@@ -150,7 +186,9 @@ export function useInventory() {
       return;
     }
 
-    setLoading(true);
+    if (options?.showLoader ?? !hasLoadedRef.current) {
+      setLoading(true);
+    }
     setError(null);
 
     try {
@@ -307,10 +345,7 @@ export function useInventory() {
       setCpus(((cpuRes.data ?? []) as Cpu[]).map(normalizeLinksEntity));
       setGpus(((gpuRes.data ?? []) as Gpu[]).map(normalizeLinksEntity));
       setGpuCards(
-        ((gpuCardRes.data ?? []) as GpuCard[]).map((card) => ({
-          ...normalizeLinksEntity(card),
-          gpu: card.gpu ? normalizeLinksEntity(card.gpu) : null,
-        })),
+        ((gpuCardRes.data ?? []) as GpuCard[]).map(normalizeGpuCard),
       );
       setMotherboards(
         ((mbRes.data ?? []) as Motherboard[]).map(normalizeLinksEntity),
@@ -329,6 +364,7 @@ export function useInventory() {
       );
       setSteamGames(allSteamGames);
       setCompatibilityRows(allCompatRows);
+      hasLoadedRef.current = true;
     } catch (err) {
       setError(formatSupabaseError(err, 'Failed to load inventory.'));
     } finally {
@@ -518,68 +554,232 @@ export function useInventory() {
     [evaluateAndPersistForComputer, refresh],
   );
 
-  const deleteComputer = useCallback(
-    async (id: number) => {
-      const { error: delErr } = await supabase
-        .from('computers')
-        .delete()
-        .eq('id', id);
-      if (delErr) throw delErr;
-      await refresh();
+  const applySpareTablePatch = useCallback(
+    (
+      table: SpareTableName,
+      id: number,
+      patch: {
+        spare_count?: number;
+        spec_url?: string | null;
+        spec_links?: SpecLinkItem[];
+      },
+    ) => {
+      const patchList = <T extends { id: number }>(list: T[]): T[] =>
+        list.map((item) => (item.id === id ? { ...item, ...patch } : item));
+
+      switch (table) {
+        case 'cpus':
+          setCpus(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.cpu_id === id && c.cpu
+                ? { ...c, cpu: { ...c.cpu, ...patch } }
+                : c,
+            ),
+          );
+          break;
+        case 'gpu_cards':
+          setGpuCards(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.gpu_card_id === id && c.gpu_card
+                ? { ...c, gpu_card: { ...c.gpu_card, ...patch } }
+                : c,
+            ),
+          );
+          break;
+        case 'motherboards':
+          setMotherboards(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.motherboard_id === id && c.motherboard
+                ? { ...c, motherboard: { ...c.motherboard, ...patch } }
+                : c,
+            ),
+          );
+          break;
+        case 'ram_kits':
+          setRamKits(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.ram_kit_id === id && c.ram_kit
+                ? { ...c, ram_kit: { ...c.ram_kit, ...patch } }
+                : c,
+            ),
+          );
+          break;
+        case 'storage_drive_models':
+          setStorageDriveModels(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.storage_drives.some(
+                (d) => d.storage_drive_model_id === id && d.storage_drive_model,
+              )
+                ? {
+                    ...c,
+                    storage_drives: c.storage_drives.map((d) =>
+                      d.storage_drive_model_id === id && d.storage_drive_model
+                        ? {
+                            ...d,
+                            storage_drive_model: {
+                              ...d.storage_drive_model,
+                              ...patch,
+                            },
+                          }
+                        : d,
+                    ),
+                  }
+                : c,
+            ),
+          );
+          break;
+        case 'psus':
+          setPsus(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.psu_id === id && c.psu
+                ? { ...c, psu: { ...c.psu, ...patch } }
+                : c,
+            ),
+          );
+          break;
+        case 'cases':
+          setCases(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.case_id === id && c.pc_case
+                ? { ...c, pc_case: { ...c.pc_case, ...patch } }
+                : c,
+            ),
+          );
+          break;
+        case 'coolers':
+          setCoolers(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.cooler_id === id && c.cooler
+                ? { ...c, cooler: { ...c.cooler, ...patch } }
+                : c,
+            ),
+          );
+          break;
+        case 'wifi_cards':
+          setWifiCards(patchList);
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.wifi_card_id === id && c.wifi_card
+                ? { ...c, wifi_card: { ...c.wifi_card, ...patch } }
+                : c,
+            ),
+          );
+          break;
+      }
     },
-    [refresh],
+    [],
   );
+
+  const deleteComputer = useCallback(async (id: number) => {
+    const { error: delErr } = await supabase
+      .from('computers')
+      .delete()
+      .eq('id', id);
+    if (delErr) throw delErr;
+    setComputers((prev) => prev.filter((c) => c.id !== id));
+    setCompatibilityRows((prev) => prev.filter((r) => r.computer_id !== id));
+  }, []);
 
   const saveCpu = useCallback(
     async (
       payload: Omit<Cpu, 'id' | 'created_at' | 'updated_at'>,
       existingId?: number,
     ): Promise<Cpu> => {
+      const { data, error: saveErr } = existingId
+        ? await supabase
+            .from('cpus')
+            .update(payload)
+            .eq('id', existingId)
+            .select('*')
+            .single()
+        : await supabase.from('cpus').insert(payload).select('*').single();
+      if (saveErr) throw saveErr;
+
+      const normalized = normalizeLinksEntity(data as Cpu);
+      setCpus((prev) => upsertSorted(prev, normalized, compareBrandName));
       if (existingId) {
-        const { data, error: updErr } = await supabase
-          .from('cpus')
-          .update(payload)
-          .eq('id', existingId)
-          .select('*')
-          .single();
-        if (updErr) throw updErr;
-        await refresh();
-        return data as Cpu;
+        setComputers((prev) =>
+          prev.map((c) =>
+            c.cpu_id === normalized.id ? { ...c, cpu: normalized } : c,
+          ),
+        );
       }
-      const { data, error: insErr } = await supabase
-        .from('cpus')
-        .insert(payload)
-        .select('*')
-        .single();
-      if (insErr) throw insErr;
-      await refresh();
-      return data as Cpu;
+      return normalized;
     },
-    [refresh],
+    [],
   );
 
-  const deleteCpu = useCallback(
-    async (id: number) => {
-      const { error: delErr } = await supabase.from('cpus').delete().eq('id', id);
-      if (delErr) throw delErr;
-      await refresh();
-    },
-    [refresh],
-  );
+  const deleteCpu = useCallback(async (id: number) => {
+    const { error: delErr } = await supabase.from('cpus').delete().eq('id', id);
+    if (delErr) throw delErr;
+    setCpus((prev) => prev.filter((c) => c.id !== id));
+    setComputers((prev) =>
+      prev.map((c) => {
+        const hasBenchCpu = c.benchmarks.some((b) => b.cpu_id === id);
+        if (c.cpu_id !== id && !hasBenchCpu) return c;
+        return {
+          ...c,
+          ...(c.cpu_id === id ? { cpu_id: null, cpu: null } : {}),
+          ...(hasBenchCpu
+            ? {
+                benchmarks: c.benchmarks.map((b) =>
+                  b.cpu_id === id ? { ...b, cpu_id: null } : b,
+                ),
+              }
+            : {}),
+        };
+      }),
+    );
+  }, []);
 
   const saveGpu = useCallback(
     async (
       payload: Omit<Gpu, 'id' | 'created_at' | 'updated_at'>,
       existingId?: number,
     ): Promise<Gpu> => {
+      const { data, error: saveErr } = existingId
+        ? await supabase
+            .from('gpus')
+            .update(payload)
+            .eq('id', existingId)
+            .select('*')
+            .single()
+        : await supabase.from('gpus').insert(payload).select('*').single();
+      if (saveErr) throw saveErr;
+
+      const normalized = normalizeLinksEntity(data as Gpu);
+      setGpus((prev) => upsertSorted(prev, normalized, compareBrandName));
+
       if (existingId) {
-        const { data, error: updErr } = await supabase
-          .from('gpus')
-          .update(payload)
-          .eq('id', existingId)
-          .select('*')
-          .single();
-        if (updErr) throw updErr;
+        setGpuCards((prev) =>
+          prev.map((card) =>
+            card.gpu_id === normalized.id ? { ...card, gpu: normalized } : card,
+          ),
+        );
+        setComputers((prev) =>
+          prev.map((c) => {
+            const matchGpu = c.gpu_id === normalized.id;
+            const matchIgpu = c.igpu_id === normalized.id;
+            const matchCardGpu = c.gpu_card?.gpu_id === normalized.id;
+            if (!matchGpu && !matchIgpu && !matchCardGpu) return c;
+            return {
+              ...c,
+              ...(matchGpu ? { gpu: normalized } : {}),
+              ...(matchIgpu ? { igpu: normalized } : {}),
+              ...(matchCardGpu && c.gpu_card
+                ? { gpu_card: { ...c.gpu_card, gpu: normalized } }
+                : {}),
+            };
+          }),
+        );
         if (steamGames.length > 0) {
           const affected = computers.filter(
             (c) => c.gpu_id === existingId || c.igpu_id === existingId,
@@ -587,30 +787,47 @@ export function useInventory() {
           for (const rig of affected) {
             await evaluateAndPersistForComputer(rig.id);
           }
+          if (affected.length > 0) {
+            await refreshSteamData();
+          }
         }
-        await refresh();
-        return data as Gpu;
       }
-      const { data, error: insErr } = await supabase
-        .from('gpus')
-        .insert(payload)
-        .select('*')
-        .single();
-      if (insErr) throw insErr;
-      await refresh();
-      return data as Gpu;
+
+      return normalized;
     },
-    [computers, evaluateAndPersistForComputer, refresh, steamGames.length],
+    [
+      computers,
+      evaluateAndPersistForComputer,
+      refreshSteamData,
+      steamGames.length,
+    ],
   );
 
-  const deleteGpu = useCallback(
-    async (id: number) => {
-      const { error: delErr } = await supabase.from('gpus').delete().eq('id', id);
-      if (delErr) throw delErr;
-      await refresh();
-    },
-    [refresh],
-  );
+  const deleteGpu = useCallback(async (id: number) => {
+    const { error: delErr } = await supabase.from('gpus').delete().eq('id', id);
+    if (delErr) throw delErr;
+    setGpus((prev) => prev.filter((g) => g.id !== id));
+    setComputers((prev) =>
+      prev.map((c) => {
+        const matchGpu = c.gpu_id === id;
+        const matchIgpu = c.igpu_id === id;
+        const hasBenchGpu = c.benchmarks.some((b) => b.gpu_id === id);
+        if (!matchGpu && !matchIgpu && !hasBenchGpu) return c;
+        return {
+          ...c,
+          ...(matchGpu ? { gpu_id: null, gpu: null } : {}),
+          ...(matchIgpu ? { igpu_id: null, igpu: null } : {}),
+          ...(hasBenchGpu
+            ? {
+                benchmarks: c.benchmarks.map((b) =>
+                  b.gpu_id === id ? { ...b, gpu_id: null } : b,
+                ),
+              }
+            : {}),
+        };
+      }),
+    );
+  }, []);
 
   const saveCatalogPart = useCallback(
     async (
@@ -631,28 +848,138 @@ export function useInventory() {
           ? '*, gpu:gpus!gpu_cards_gpu_id_fkey(*)'
           : '*';
 
-      if (existingId) {
-        const { data, error: updErr } = await supabase
-          .from(table)
-          .update(cleanPayload)
-          .eq('id', existingId)
-          .select(selectCols)
-          .single();
-        if (updErr) throw updErr;
-        await refresh();
-        return data as unknown as CatalogPart;
+      const { data, error: saveErr } = existingId
+        ? await supabase
+            .from(table)
+            .update(cleanPayload)
+            .eq('id', existingId)
+            .select(selectCols)
+            .single()
+        : await supabase
+            .from(table)
+            .insert(cleanPayload)
+            .select(selectCols)
+            .single();
+      if (saveErr) throw saveErr;
+
+      const saved =
+        category === 'gpu_card'
+          ? normalizeGpuCard(data as unknown as GpuCard)
+          : normalizeLinksEntity(data as unknown as Exclude<CatalogPart, GpuCard>);
+
+      switch (category) {
+        case 'gpu_card': {
+          const card = saved as GpuCard;
+          setGpuCards((prev) => upsertSorted(prev, card, compareBrandModel));
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) =>
+                c.gpu_card_id === card.id ? { ...c, gpu_card: card } : c,
+              ),
+            );
+          }
+          break;
+        }
+        case 'motherboard': {
+          const mb = saved as Motherboard;
+          setMotherboards((prev) => upsertSorted(prev, mb, compareBrandModel));
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) =>
+                c.motherboard_id === mb.id ? { ...c, motherboard: mb } : c,
+              ),
+            );
+          }
+          break;
+        }
+        case 'ram_kit': {
+          const ram = saved as RamKit;
+          setRamKits((prev) => upsertSorted(prev, ram, compareRamKit));
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) =>
+                c.ram_kit_id === ram.id ? { ...c, ram_kit: ram } : c,
+              ),
+            );
+          }
+          break;
+        }
+        case 'storage_drive_model': {
+          const driveModel = saved as StorageDriveModel;
+          setStorageDriveModels((prev) =>
+            upsertSorted(prev, driveModel, compareBrandModel),
+          );
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) =>
+                c.storage_drives.some(
+                  (d) => d.storage_drive_model_id === driveModel.id,
+                )
+                  ? {
+                      ...c,
+                      storage_drives: c.storage_drives.map((d) =>
+                        d.storage_drive_model_id === driveModel.id
+                          ? { ...d, storage_drive_model: driveModel }
+                          : d,
+                      ),
+                    }
+                  : c,
+              ),
+            );
+          }
+          break;
+        }
+        case 'psu': {
+          const psu = saved as Psu;
+          setPsus((prev) => upsertSorted(prev, psu, comparePsu));
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) => (c.psu_id === psu.id ? { ...c, psu } : c)),
+            );
+          }
+          break;
+        }
+        case 'case': {
+          const pcCase = saved as PcCase;
+          setCases((prev) => upsertSorted(prev, pcCase, compareBrandModel));
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) =>
+                c.case_id === pcCase.id ? { ...c, pc_case: pcCase } : c,
+              ),
+            );
+          }
+          break;
+        }
+        case 'cooler': {
+          const cooler = saved as Cooler;
+          setCoolers((prev) => upsertSorted(prev, cooler, compareBrandModel));
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) =>
+                c.cooler_id === cooler.id ? { ...c, cooler } : c,
+              ),
+            );
+          }
+          break;
+        }
+        case 'wifi_card': {
+          const wifi = saved as WifiCard;
+          setWifiCards((prev) => upsertSorted(prev, wifi, compareBrandModel));
+          if (existingId) {
+            setComputers((prev) =>
+              prev.map((c) =>
+                c.wifi_card_id === wifi.id ? { ...c, wifi_card: wifi } : c,
+              ),
+            );
+          }
+          break;
+        }
       }
 
-      const { data, error: insErr } = await supabase
-        .from(table)
-        .insert(cleanPayload)
-        .select(selectCols)
-        .single();
-      if (insErr) throw insErr;
-      await refresh();
-      return data as unknown as CatalogPart;
+      return saved;
     },
-    [refresh],
+    [],
   );
 
   const deleteCatalogPart = useCallback(
@@ -660,9 +987,96 @@ export function useInventory() {
       const table = PART_CATEGORY_META[category].table;
       const { error: delErr } = await supabase.from(table).delete().eq('id', id);
       if (delErr) throw delErr;
-      await refresh();
+
+      switch (category) {
+        case 'gpu_card':
+          setGpuCards((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.gpu_card_id === id
+                ? { ...c, gpu_card_id: null, gpu_card: null }
+                : c,
+            ),
+          );
+          break;
+        case 'motherboard':
+          setMotherboards((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.motherboard_id === id
+                ? { ...c, motherboard_id: null, motherboard: null }
+                : c,
+            ),
+          );
+          break;
+        case 'ram_kit':
+          setRamKits((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.ram_kit_id === id
+                ? { ...c, ram_kit_id: null, ram_kit: null }
+                : c,
+            ),
+          );
+          break;
+        case 'storage_drive_model':
+          setStorageDriveModels((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.storage_drives.some((d) => d.storage_drive_model_id === id)
+                ? {
+                    ...c,
+                    storage_drives: c.storage_drives.map((d) =>
+                      d.storage_drive_model_id === id
+                        ? {
+                            ...d,
+                            storage_drive_model_id: null,
+                            storage_drive_model: null,
+                          }
+                        : d,
+                    ),
+                  }
+                : c,
+            ),
+          );
+          break;
+        case 'psu':
+          setPsus((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.psu_id === id ? { ...c, psu_id: null, psu: null } : c,
+            ),
+          );
+          break;
+        case 'case':
+          setCases((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.case_id === id ? { ...c, case_id: null, pc_case: null } : c,
+            ),
+          );
+          break;
+        case 'cooler':
+          setCoolers((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.cooler_id === id ? { ...c, cooler_id: null, cooler: null } : c,
+            ),
+          );
+          break;
+        case 'wifi_card':
+          setWifiCards((prev) => prev.filter((x) => x.id !== id));
+          setComputers((prev) =>
+            prev.map((c) =>
+              c.wifi_card_id === id
+                ? { ...c, wifi_card_id: null, wifi_card: null }
+                : c,
+            ),
+          );
+          break;
+      }
     },
-    [refresh],
+    [],
   );
 
   const adjustSpareCount = useCallback(
@@ -680,10 +1094,11 @@ export function useInventory() {
         },
       );
       if (rpcErr) throw rpcErr;
-      await refresh();
-      return data as number;
+      const nextCount = data as number;
+      applySpareTablePatch(table, id, { spare_count: nextCount });
+      return nextCount;
     },
-    [refresh],
+    [applySpareTablePatch],
   );
 
   const updateCatalogPartLinks = useCallback(
@@ -693,17 +1108,22 @@ export function useInventory() {
       specUrl: string | null,
       specLinks: SpecLinkItem[],
     ): Promise<void> => {
+      const cleanUrl = getSafeHttpUrl(specUrl);
+      const cleanLinks = sanitizeSpecLinks(specLinks);
       const { error: updErr } = await supabase
         .from(table)
         .update({
-          spec_url: getSafeHttpUrl(specUrl),
-          spec_links: sanitizeSpecLinks(specLinks),
+          spec_url: cleanUrl,
+          spec_links: cleanLinks,
         })
         .eq('id', id);
       if (updErr) throw updErr;
-      await refresh();
+      applySpareTablePatch(table, id, {
+        spec_url: cleanUrl,
+        spec_links: cleanLinks,
+      });
     },
-    [refresh],
+    [applySpareTablePatch],
   );
 
   const saveBenchmark = useCallback(
@@ -711,34 +1131,48 @@ export function useInventory() {
       payload: Omit<Benchmark, 'id' | 'created_at' | 'updated_at'>,
       existingId?: number,
     ): Promise<void> => {
-      if (existingId) {
-        const { error: updErr } = await supabase
-          .from('benchmarks')
-          .update(payload)
-          .eq('id', existingId);
-        if (updErr) throw updErr;
-      } else {
-        const { error: insErr } = await supabase
-          .from('benchmarks')
-          .insert(payload);
-        if (insErr) throw insErr;
-      }
-      await refresh();
+      const { data, error: saveErr } = existingId
+        ? await supabase
+            .from('benchmarks')
+            .update(payload)
+            .eq('id', existingId)
+            .select('*')
+            .single()
+        : await supabase.from('benchmarks').insert(payload).select('*').single();
+      if (saveErr) throw saveErr;
+      const saved = data as Benchmark;
+      setComputers((prev) =>
+        prev.map((c) =>
+          c.id === saved.computer_id
+            ? {
+                ...c,
+                benchmarks: upsertSorted(
+                  c.benchmarks,
+                  saved,
+                  compareBenchmarksNewestFirst,
+                ),
+              }
+            : c,
+        ),
+      );
     },
-    [refresh],
+    [],
   );
 
-  const deleteBenchmark = useCallback(
-    async (id: number) => {
-      const { error: delErr } = await supabase
-        .from('benchmarks')
-        .delete()
-        .eq('id', id);
-      if (delErr) throw delErr;
-      await refresh();
-    },
-    [refresh],
-  );
+  const deleteBenchmark = useCallback(async (id: number) => {
+    const { error: delErr } = await supabase
+      .from('benchmarks')
+      .delete()
+      .eq('id', id);
+    if (delErr) throw delErr;
+    setComputers((prev) =>
+      prev.map((c) =>
+        c.benchmarks.some((b) => b.id === id)
+          ? { ...c, benchmarks: c.benchmarks.filter((b) => b.id !== id) }
+          : c,
+      ),
+    );
+  }, []);
 
   const updateCpuLinks = useCallback(
     async (
@@ -746,17 +1180,22 @@ export function useInventory() {
       specUrl: string | null,
       specLinks: SpecLinkItem[],
     ): Promise<void> => {
+      const cleanUrl = getSafeHttpUrl(specUrl);
+      const cleanLinks = sanitizeSpecLinks(specLinks);
       const { error: updErr } = await supabase
         .from('cpus')
         .update({
-          spec_url: getSafeHttpUrl(specUrl),
-          spec_links: sanitizeSpecLinks(specLinks),
+          spec_url: cleanUrl,
+          spec_links: cleanLinks,
         })
         .eq('id', id);
       if (updErr) throw updErr;
-      await refresh();
+      applySpareTablePatch('cpus', id, {
+        spec_url: cleanUrl,
+        spec_links: cleanLinks,
+      });
     },
-    [refresh],
+    [applySpareTablePatch],
   );
 
   const updateGpuLinks = useCallback(
@@ -765,17 +1204,51 @@ export function useInventory() {
       specUrl: string | null,
       specLinks: SpecLinkItem[],
     ): Promise<void> => {
+      const cleanUrl = getSafeHttpUrl(specUrl);
+      const cleanLinks = sanitizeSpecLinks(specLinks);
       const { error: updErr } = await supabase
         .from('gpus')
         .update({
-          spec_url: getSafeHttpUrl(specUrl),
-          spec_links: sanitizeSpecLinks(specLinks),
+          spec_url: cleanUrl,
+          spec_links: cleanLinks,
         })
         .eq('id', id);
       if (updErr) throw updErr;
-      await refresh();
+
+      const patch = { spec_url: cleanUrl, spec_links: cleanLinks };
+      setGpus((prev) =>
+        prev.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+      );
+      setGpuCards((prev) =>
+        prev.map((card) =>
+          card.gpu_id === id && card.gpu
+            ? { ...card, gpu: { ...card.gpu, ...patch } }
+            : card,
+        ),
+      );
+      setComputers((prev) =>
+        prev.map((c) => {
+          const matchGpu = c.gpu_id === id && c.gpu;
+          const matchIgpu = c.igpu_id === id && c.igpu;
+          const matchCardGpu = c.gpu_card?.gpu_id === id && c.gpu_card.gpu;
+          if (!matchGpu && !matchIgpu && !matchCardGpu) return c;
+          return {
+            ...c,
+            ...(matchGpu && c.gpu ? { gpu: { ...c.gpu, ...patch } } : {}),
+            ...(matchIgpu && c.igpu ? { igpu: { ...c.igpu, ...patch } } : {}),
+            ...(matchCardGpu && c.gpu_card && c.gpu_card.gpu
+              ? {
+                  gpu_card: {
+                    ...c.gpu_card,
+                    gpu: { ...c.gpu_card.gpu, ...patch },
+                  },
+                }
+              : {}),
+          };
+        }),
+      );
     },
-    [refresh],
+    [],
   );
 
   const updateStorageDriveLinks = useCallback(
@@ -784,17 +1257,32 @@ export function useInventory() {
       specUrl: string | null,
       specLinks: SpecLinkItem[],
     ): Promise<void> => {
+      const cleanUrl = getSafeHttpUrl(specUrl);
+      const cleanLinks = sanitizeSpecLinks(specLinks);
       const { error: updErr } = await supabase
         .from('storage_drives')
         .update({
-          spec_url: getSafeHttpUrl(specUrl),
-          spec_links: sanitizeSpecLinks(specLinks),
+          spec_url: cleanUrl,
+          spec_links: cleanLinks,
         })
         .eq('id', id);
       if (updErr) throw updErr;
-      await refresh();
+      setComputers((prev) =>
+        prev.map((c) =>
+          c.storage_drives.some((d) => d.id === id)
+            ? {
+                ...c,
+                storage_drives: c.storage_drives.map((d) =>
+                  d.id === id
+                    ? { ...d, spec_url: cleanUrl, spec_links: cleanLinks }
+                    : d,
+                ),
+              }
+            : c,
+        ),
+      );
     },
-    [refresh],
+    [],
   );
 
   const updateComputerPartSlotLinks = useCallback(
@@ -816,9 +1304,13 @@ export function useInventory() {
         .update({ part_spec_links: cleaned })
         .eq('id', computerId);
       if (updErr) throw updErr;
-      await refresh();
+      setComputers((prev) =>
+        prev.map((c) =>
+          c.id === computerId ? { ...c, part_spec_links: cleaned } : c,
+        ),
+      );
     },
-    [refresh],
+    [],
   );
 
   const saveSteamGameOverride = useCallback(

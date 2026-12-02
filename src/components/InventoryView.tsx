@@ -213,7 +213,7 @@ export function InventoryView({
     <div className="space-y-6">
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+        <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
           <p className="text-xs font-medium text-slate-400">Total Inventory</p>
           <p className="mt-1 text-2xl font-bold text-white">
             {computers.length}
@@ -222,7 +222,7 @@ export function InventoryView({
             {stats.desktops} Desktops · {stats.laptops} Laptops
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+        <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
           <p className="text-xs font-medium text-slate-400">DX12 Capable</p>
           <p className="mt-1 text-2xl font-bold text-cyan-300">
             {stats.dx12Count}
@@ -231,7 +231,7 @@ export function InventoryView({
             API DX12 / Feature Level 11_0+
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+        <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
           <p className="text-xs font-medium text-slate-400">Legacy / Pre-DX12</p>
           <p className="mt-1 text-2xl font-bold text-amber-300">
             {computers.length - stats.dx12Count}
@@ -246,28 +246,28 @@ export function InventoryView({
             target="_blank"
             rel="noopener noreferrer"
             title={`Open ${stats.topFireStrike.name} Fire Strike result on 3DMark`}
-            className="group rounded-xl border border-slate-800 bg-slate-900/70 p-4 transition hover:border-emerald-500/50 hover:bg-slate-900"
+            className="group min-w-0 rounded-xl border border-slate-800 bg-slate-900/70 p-4 transition hover:border-emerald-500/50 hover:bg-slate-900"
           >
             <p className="flex items-center justify-between text-xs font-medium text-slate-400">
               <span>Top Fire Strike</span>
-              <ExternalLink className="h-3.5 w-3.5 text-emerald-400/70 transition group-hover:text-emerald-300" />
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-400/70 transition group-hover:text-emerald-300" />
             </p>
             <p className="mt-1 text-2xl font-bold text-emerald-300 underline decoration-emerald-400/40 underline-offset-4 group-hover:text-emerald-200">
               {stats.topFireStrike.score.toLocaleString()}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="mt-0.5 truncate text-xs text-slate-400">
               {stats.topFireStrike.name}
             </p>
           </a>
         ) : (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
             <p className="text-xs font-medium text-slate-400">Top Fire Strike</p>
             <p className="mt-1 text-2xl font-bold text-emerald-300">
               {stats.topFireStrike
                 ? stats.topFireStrike.score.toLocaleString()
                 : '—'}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="mt-0.5 truncate text-xs text-slate-400">
               {stats.topFireStrike ? stats.topFireStrike.name : 'No runs logged'}
             </p>
           </div>
@@ -352,11 +352,11 @@ export function InventoryView({
               <article
                 key={rig.id}
                 onClick={() => onSelectComputer(rig)}
-                className="group cursor-pointer rounded-xl border border-slate-800 bg-slate-900/75 p-4 transition hover:border-cyan-500/50 hover:bg-slate-900"
+                className="group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/75 p-4 transition hover:border-cyan-500/50 hover:bg-slate-900"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                           isLaptop
@@ -395,112 +395,117 @@ export function InventoryView({
                         </span>
                       ) : null}
                     </div>
-                    <h3 className="mt-1.5 text-base font-bold text-white transition group-hover:text-cyan-300">
-                      {rig.name}
-                    </h3>
-                    <div className="mt-0.5 text-xs text-slate-400">
-                      {isLaptop ? (
-                        (() => {
-                          const laptopLabel = [rig.brand, rig.model]
-                            .filter(Boolean)
-                            .join(' ');
-                          return laptopLabel ? (
-                            <SpecLink
-                              compact
-                              stopPropagation
-                              label={laptopLabel}
-                              links={buildLaptopResearchLinks(
-                                rig.brand,
-                                rig.model,
-                                rig.part_spec_links?.laptop,
-                              )}
-                              onEditLinks={
-                                onEditPartLinks
-                                  ? () =>
-                                      onEditPartLinks({
-                                        kind: 'computer_slot',
-                                        computerId: rig.id,
-                                        rigName: rig.name,
-                                        slot: 'laptop',
-                                        partLabel: laptopLabel,
-                                        currentMap: rig.part_spec_links,
-                                      })
-                                  : undefined
-                              }
-                            />
-                          ) : (
-                            <span>Laptop System</span>
-                          );
-                        })()
-                      ) : (
-                        (() => {
-                          const mbLabel = [
-                            rig.motherboard_brand,
-                            rig.motherboard_name,
-                          ]
-                            .filter(Boolean)
-                            .join(' ');
-                          return mbLabel ? (
-                            <SpecLink
-                              compact
-                              stopPropagation
-                              label={mbLabel}
-                              links={buildMotherboardResearchLinks(
-                                rig.motherboard_brand,
-                                rig.motherboard_name,
-                                rig.motherboard_launch,
-                                mergePartSpecEntry(
-                                  rig.motherboard,
-                                  rig.part_spec_links?.motherboard,
-                                ),
-                              )}
-                              onEditLinks={
-                                onEditPartLinks
-                                  ? () =>
-                                      rig.motherboard
-                                        ? onEditPartLinks({
-                                            kind: 'catalog_part',
-                                            table: 'motherboards',
-                                            id: rig.motherboard.id,
-                                            presetKind: 'motherboard',
-                                            partLabel: mbLabel,
-                                            subtitle: 'Motherboard Catalog Entry',
-                                            specUrl: rig.motherboard.spec_url,
-                                            specLinks: rig.motherboard.spec_links,
-                                          })
-                                        : onEditPartLinks({
-                                            kind: 'computer_slot',
-                                            computerId: rig.id,
-                                            rigName: rig.name,
-                                            slot: 'motherboard',
-                                            partLabel: mbLabel,
-                                            currentMap: rig.part_spec_links,
-                                          })
-                                  : undefined
-                              }
-                            />
-                          ) : (
-                            <span>Custom Desktop</span>
-                          );
-                        })()
-                      )}
-                    </div>
+
+                    <DirectXBadge
+                      version={rig.gpu?.directx_version}
+                      featureLevel={rig.gpu?.directx_feature_level}
+                      compact
+                    />
                   </div>
 
-                  <DirectXBadge
-                    version={rig.gpu?.directx_version}
-                    featureLevel={rig.gpu?.directx_feature_level}
-                    compact
-                  />
+                  <h3
+                    title={rig.name}
+                    className="mt-2 truncate text-base font-bold text-white transition group-hover:text-cyan-300"
+                  >
+                    {rig.name}
+                  </h3>
+
+                  <div className="mt-1 min-w-0 text-xs text-slate-400">
+                    {isLaptop ? (
+                      (() => {
+                        const laptopLabel = [rig.brand, rig.model]
+                          .filter(Boolean)
+                          .join(' ');
+                        return laptopLabel ? (
+                          <SpecLink
+                            compact
+                            stopPropagation
+                            label={laptopLabel}
+                            links={buildLaptopResearchLinks(
+                              rig.brand,
+                              rig.model,
+                              rig.part_spec_links?.laptop,
+                            )}
+                            onEditLinks={
+                              onEditPartLinks
+                                ? () =>
+                                    onEditPartLinks({
+                                      kind: 'computer_slot',
+                                      computerId: rig.id,
+                                      rigName: rig.name,
+                                      slot: 'laptop',
+                                      partLabel: laptopLabel,
+                                      currentMap: rig.part_spec_links,
+                                    })
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          <span>Laptop System</span>
+                        );
+                      })()
+                    ) : (
+                      (() => {
+                        const mbLabel = [
+                          rig.motherboard_brand,
+                          rig.motherboard_name,
+                        ]
+                          .filter(Boolean)
+                          .join(' ');
+                        return mbLabel ? (
+                          <SpecLink
+                            compact
+                            stopPropagation
+                            label={mbLabel}
+                            links={buildMotherboardResearchLinks(
+                              rig.motherboard_brand,
+                              rig.motherboard_name,
+                              rig.motherboard_launch,
+                              mergePartSpecEntry(
+                                rig.motherboard,
+                                rig.part_spec_links?.motherboard,
+                              ),
+                            )}
+                            onEditLinks={
+                              onEditPartLinks
+                                ? () =>
+                                    rig.motherboard
+                                      ? onEditPartLinks({
+                                          kind: 'catalog_part',
+                                          table: 'motherboards',
+                                          id: rig.motherboard.id,
+                                          presetKind: 'motherboard',
+                                          partLabel: mbLabel,
+                                          subtitle: 'Motherboard Catalog Entry',
+                                          specUrl: rig.motherboard.spec_url,
+                                          specLinks: rig.motherboard.spec_links,
+                                        })
+                                      : onEditPartLinks({
+                                          kind: 'computer_slot',
+                                          computerId: rig.id,
+                                          rigName: rig.name,
+                                          slot: 'motherboard',
+                                          partLabel: mbLabel,
+                                          currentMap: rig.part_spec_links,
+                                        })
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          <span>Custom Desktop</span>
+                        );
+                      })()
+                    )}
+                  </div>
                 </div>
 
-                <div className="mt-4 space-y-2 border-t border-slate-800/80 pt-3 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="flex shrink-0 items-center gap-1.5 text-slate-400">
+                <div className="mt-4 flex-1 space-y-2.5 border-t border-slate-800/80 pt-3 text-xs">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-slate-400">
                       <CpuIcon className="h-3.5 w-3.5 text-slate-500" />
                       CPU
                     </span>
-                    <div className="text-right">
+                    <div className="min-w-0 flex-1 text-right">
                       {rig.cpu ? (
                         <SpecLink
                           compact
@@ -522,7 +527,7 @@ export function InventoryView({
                         <span className="text-slate-500">Unassigned</span>
                       )}
                       {rig.cpu ? (
-                        <p className="font-mono text-[11px] text-slate-500">
+                        <p className="mt-0.5 break-words font-mono text-[11px] text-slate-500">
                           {(rig.cpu.cores ?? 0) * rig.cpu_count}C/
                           {(rig.cpu.threads ?? 0) * rig.cpu_count}T
                           {rig.cpu.base_clock_ghz
@@ -541,12 +546,12 @@ export function InventoryView({
                     </div>
                   </div>
 
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="flex shrink-0 items-center gap-1.5 text-slate-400">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-slate-400">
                       <Monitor className="h-3.5 w-3.5 text-slate-500" />
                       GPU
                     </span>
-                    <div className="text-right">
+                    <div className="min-w-0 flex-1 text-right">
                       {rig.gpu ? (
                         <SpecLink
                           compact
@@ -593,7 +598,7 @@ export function InventoryView({
                         </span>
                       )}
                       {rig.gpu ? (
-                        <p className="font-mono text-[11px] text-slate-500">
+                        <p className="mt-0.5 break-words font-mono text-[11px] text-slate-500">
                           {rig.gpu.vram_gb !== null
                             ? `${rig.gpu.vram_gb} GB ${rig.gpu.vram_type ?? ''}`
                             : rig.gpu.vram_type ?? ''}
@@ -606,19 +611,22 @@ export function InventoryView({
                         </p>
                       ) : rig.igpu?.passmark_score !== null &&
                         rig.igpu?.passmark_score !== undefined ? (
-                        <p className="font-mono text-[11px] text-slate-500">
+                        <p className="mt-0.5 break-words font-mono text-[11px] text-slate-500">
                           G3D {formatPassMark(rig.igpu.passmark_score)}
                         </p>
                       ) : null}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-slate-400">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex shrink-0 items-center gap-1.5 text-slate-400">
                       <HardDrive className="h-3.5 w-3.5 text-slate-500" />
                       Memory / Storage
                     </span>
-                    <span className="font-mono text-slate-200">
+                    <span
+                      title={`${rig.ram_gb ? `${rig.ram_gb} GB RAM` : '— RAM'}${totalStorageGb ? ` · ${totalStorageGb} GB` : ''}`}
+                      className="min-w-0 flex-1 truncate text-right font-mono text-slate-200"
+                    >
                       {rig.ram_gb ? `${rig.ram_gb} GB RAM` : '— RAM'}
                       {totalStorageGb ? ` · ${totalStorageGb} GB` : ''}
                     </span>
@@ -629,12 +637,12 @@ export function InventoryView({
                     rig.wifi_brand ||
                     rig.wifi_product ||
                     rig.wifi_model) ? (
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="flex shrink-0 items-center gap-1.5 text-slate-400">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-slate-400">
                         <Wifi className="h-3.5 w-3.5 text-slate-500" />
                         Display / Wi-Fi
                       </span>
-                      <div className="flex flex-wrap items-center justify-end gap-1.5 text-right font-mono text-[11px] text-slate-300">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 text-right font-mono text-[11px] text-slate-300">
                         {rig.screen_size_inches ? (
                           <span>
                             {rig.screen_size_inches}"{' '}
@@ -685,49 +693,51 @@ export function InventoryView({
                   ) : null}
 
                   {!isLaptop && rig.psu_wattage ? (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-slate-400">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex shrink-0 items-center gap-1.5 text-slate-400">
                         <Zap className="h-3.5 w-3.5 text-slate-500" />
                         PSU
                       </span>
-                      {(() => {
-                        const psuLabel = `${rig.psu_wattage}W ${rig.psu_brand ?? ''}`.trim();
-                        return (
-                          <SpecLink
-                            compact
-                            stopPropagation
-                            label={psuLabel}
-                            links={buildPsuResearchLinks(
-                              rig.psu_brand,
-                              rig.psu_wattage,
-                              mergePartSpecEntry(
-                                rig.psu,
-                                rig.part_spec_links?.psu,
-                              ),
-                            )}
-                            onEditLinks={
-                              onEditPartLinks
-                                ? () =>
-                                    onEditPartLinks({
-                                      kind: 'computer_slot',
-                                      computerId: rig.id,
-                                      rigName: rig.name,
-                                      slot: 'psu',
-                                      partLabel: psuLabel,
-                                      currentMap: rig.part_spec_links,
-                                    })
-                                : undefined
-                            }
-                          />
-                        );
-                      })()}
+                      <div className="flex min-w-0 flex-1 justify-end">
+                        {(() => {
+                          const psuLabel = `${rig.psu_wattage}W ${rig.psu_brand ?? ''}`.trim();
+                          return (
+                            <SpecLink
+                              compact
+                              stopPropagation
+                              label={psuLabel}
+                              links={buildPsuResearchLinks(
+                                rig.psu_brand,
+                                rig.psu_wattage,
+                                mergePartSpecEntry(
+                                  rig.psu,
+                                  rig.part_spec_links?.psu,
+                                ),
+                              )}
+                              onEditLinks={
+                                onEditPartLinks
+                                  ? () =>
+                                      onEditPartLinks({
+                                        kind: 'computer_slot',
+                                        computerId: rig.id,
+                                        rigName: rig.name,
+                                        slot: 'psu',
+                                        partLabel: psuLabel,
+                                        currentMap: rig.part_spec_links,
+                                      })
+                                  : undefined
+                              }
+                            />
+                          );
+                        })()}
+                      </div>
                     </div>
                   ) : null}
                 </div>
 
                 {Object.keys(latestBenchmarks).length > 0 ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
-                    <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                  <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
+                    <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                     {Object.entries(latestBenchmarks).map(([suite, bench]) => {
                       const safeUrl = getSafeThreeDMarkUrl(bench.result_url);
                       if (safeUrl) {
@@ -739,20 +749,20 @@ export function InventoryView({
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             title={`Open ${suite} result on 3DMark`}
-                            className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-slate-200 transition hover:border-amber-400 hover:bg-amber-500/10"
+                            className="inline-flex max-w-full items-center gap-1 rounded-md border border-amber-500/35 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-slate-200 transition hover:border-amber-400 hover:bg-amber-500/10"
                           >
                             {suite}:{' '}
                             <strong className="text-amber-300 underline decoration-amber-400/50 underline-offset-2">
                               {bench.score.toLocaleString()}
                             </strong>
-                            <ExternalLink className="h-2.5 w-2.5 text-amber-300/80" />
+                            <ExternalLink className="h-2.5 w-2.5 shrink-0 text-amber-300/80" />
                           </a>
                         );
                       }
                       return (
                         <span
                           key={suite}
-                          className="rounded-md border border-slate-700/80 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-slate-200"
+                          className="max-w-full rounded-md border border-slate-700/80 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-slate-200"
                         >
                           {suite}:{' '}
                           <strong className="text-amber-300">

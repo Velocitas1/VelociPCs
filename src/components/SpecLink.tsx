@@ -189,7 +189,7 @@ export function SpecLink({
   const labelContent = (
     <>
       {prefix ? (
-        <span className="font-mono text-[10px] opacity-80">{prefix}</span>
+        <span className="shrink-0 font-mono text-[10px] opacity-80">{prefix}</span>
       ) : null}
       <span className="truncate">{label}</span>
     </>
@@ -198,9 +198,12 @@ export function SpecLink({
   if (!primary) {
     return (
       <span
-        className={`inline-flex max-w-full items-center gap-1.5 text-slate-200 ${className}`}
+        className={`inline-flex min-w-0 max-w-full items-center gap-1.5 text-slate-200 ${className}`}
       >
-        <span className="inline-flex min-w-0 items-center gap-1">
+        <span
+          title={label}
+          className="inline-flex min-w-0 items-center gap-1"
+        >
           {labelContent}
         </span>
         {onEditLinks ? (
@@ -236,7 +239,7 @@ export function SpecLink({
     <>
       <span
         ref={wrapperRef}
-        className={`inline-flex max-w-full items-stretch overflow-hidden rounded-md border align-middle transition ${wrapperTone} ${
+        className={`inline-flex min-w-0 max-w-full items-stretch overflow-hidden rounded-md border align-middle transition ${wrapperTone} ${
           compact ? 'text-[11px] leading-tight' : 'text-xs'
         } ${className}`}
       >
@@ -252,7 +255,7 @@ export function SpecLink({
               ? `Search ${primary.label} for ${label}`
               : `Open ${primary.label} for ${label}`
           }
-          className={`inline-flex min-w-0 items-center gap-1 font-medium transition ${primaryHoverTone} ${
+          className={`inline-flex min-w-0 flex-1 items-center gap-1 font-medium transition ${primaryHoverTone} ${
             compact ? 'px-1.5 py-0.5' : 'px-2 py-0.5'
           }`}
         >

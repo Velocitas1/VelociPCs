@@ -126,8 +126,8 @@ export function SteamOverrideModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
                 AppID {game.app_id}
               </span>
@@ -137,7 +137,7 @@ export function SteamOverrideModal({
                 </span>
               ) : null}
             </div>
-            <h2 className="mt-1.5 text-lg font-bold text-white">
+            <h2 className="mt-1.5 break-words text-lg font-bold text-white">
               Edit Requirements: {game.title}
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
@@ -148,7 +148,7 @@ export function SteamOverrideModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -165,14 +165,14 @@ export function SteamOverrideModal({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {rawMinLines.length > 0 ? (
-                  <div className="space-y-0.5 text-slate-300">
+                  <div className="min-w-0 space-y-0.5 break-words text-slate-300">
                     {rawMinLines.map((line, i) => (
                       <p key={`min-${i}`}>{line}</p>
                     ))}
                   </div>
                 ) : null}
                 {rawRecLines.length > 0 ? (
-                  <div className="space-y-0.5 text-slate-400">
+                  <div className="min-w-0 space-y-0.5 break-words text-slate-400">
                     {rawRecLines.map((line, i) => (
                       <p key={`rec-${i}`}>{line}</p>
                     ))}

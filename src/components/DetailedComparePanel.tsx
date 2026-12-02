@@ -2360,7 +2360,7 @@ export function DetailedComparePanel({
                       return (
                         <td
                           key={`${def.key}_${rig.id}`}
-                          className={`border-r border-b border-slate-800/70 px-3 py-2 align-top last:border-r-0 ${
+                          className={`max-w-[260px] border-r border-b border-slate-800/70 px-3 py-2 align-top last:border-r-0 ${
                             isWinner ? 'bg-emerald-500/10' : ''
                           }`}
                         >

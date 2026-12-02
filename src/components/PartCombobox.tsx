@@ -170,7 +170,7 @@ export function PartCombobox({
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative min-w-0">
       <label className="mb-1 block text-xs font-medium text-slate-300">
         {label}
       </label>
@@ -179,7 +179,7 @@ export function PartCombobox({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center justify-between rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-sm text-white hover:border-slate-500 focus:border-cyan-400 focus:outline-none"
+          className="flex min-w-0 flex-1 items-center justify-between rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-sm text-white hover:border-slate-500 focus:border-cyan-400 focus:outline-none"
         >
           <span className="truncate">
             {selected ? (
@@ -205,7 +205,7 @@ export function PartCombobox({
             type="button"
             onClick={() => onSelect(null)}
             title="Clear selection"
-            className="rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-400 hover:text-white"
+            className="shrink-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-400 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -542,7 +542,7 @@ export function CatalogPartCombobox<T extends { id: number }>({
     selected && getSubtitle ? getSubtitle(selected) : '';
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative min-w-0">
       {label ? (
         <label className="mb-1 block text-xs font-medium text-slate-300">
           {label}
@@ -553,7 +553,7 @@ export function CatalogPartCombobox<T extends { id: number }>({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className={`flex w-full items-center justify-between rounded-lg border border-slate-700 bg-slate-950 text-left text-white hover:border-slate-500 focus:border-cyan-400 focus:outline-none ${
+          className={`flex min-w-0 flex-1 items-center justify-between rounded-lg border border-slate-700 bg-slate-950 text-left text-white hover:border-slate-500 focus:border-cyan-400 focus:outline-none ${
             compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm'
           }`}
         >
@@ -579,7 +579,7 @@ export function CatalogPartCombobox<T extends { id: number }>({
             type="button"
             onClick={() => onSelect(null)}
             title="Clear selection"
-            className={`rounded-lg border border-slate-700 bg-slate-950 text-slate-400 hover:text-white ${
+            className={`shrink-0 rounded-lg border border-slate-700 bg-slate-950 text-slate-400 hover:text-white ${
               compact ? 'p-1.5' : 'p-2'
             }`}
           >

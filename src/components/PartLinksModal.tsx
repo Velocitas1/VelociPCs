@@ -334,20 +334,24 @@ export function PartLinksModal({
   return (
     <div className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
               <Link2 className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">{meta.title}</h2>
-              <p className="text-xs text-slate-400">{meta.subtitle}</p>
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words text-sm font-semibold text-white">
+                {meta.title}
+              </h2>
+              <p className="break-words text-xs text-slate-400">
+                {meta.subtitle}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>

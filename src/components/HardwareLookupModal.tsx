@@ -571,13 +571,13 @@ export function HardwareLookupModal({
   return (
     <div className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
       <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
               <Globe className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-base font-semibold text-white">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words text-base font-semibold text-white">
                 {editingCpu || editingGpu
                   ? `Edit ${partType.toUpperCase()}`
                   : `Search Open-Source Catalog & Add ${partType.toUpperCase()}`}
@@ -590,7 +590,7 @@ export function HardwareLookupModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -663,7 +663,7 @@ export function HardwareLookupModal({
                     key={`${item.name}-${idx}`}
                     type="button"
                     onClick={() => applyLookupItem(item)}
-                    className={`rounded-lg border px-2 py-1 text-left text-[11px] transition ${
+                    className={`min-w-0 max-w-full rounded-lg border px-2 py-1 text-left text-[11px] transition ${
                       name === item.name
                         ? 'border-cyan-400 bg-cyan-500/20 text-white'
                         : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500'
@@ -709,7 +709,7 @@ export function HardwareLookupModal({
                 />
               </div>
               <div>
-                <label className="mb-1 flex items-center justify-between gap-2 text-xs font-medium text-slate-300">
+                <label className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs font-medium text-slate-300">
                   <span>
                     {partType === 'cpu'
                       ? 'PassMark CPU'
@@ -1036,7 +1036,7 @@ export function HardwareLookupModal({
               </div>
             ) : null}
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-4">
               <button
                 type="button"
                 onClick={onClose}

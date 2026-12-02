@@ -333,7 +333,7 @@ export function SmartLinksEditor({
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={!safeUrl}
@@ -425,14 +425,14 @@ export function SmartLinksEditor({
                   value={currentUrl}
                   onChange={(e) => updateSlotUrl(slot, e.target.value)}
                   placeholder={`Paste ${slot.label} URL (optional)...`}
-                  className="w-full rounded-md border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-cyan-200 placeholder-slate-600 focus:border-cyan-400 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-md border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-cyan-200 placeholder-slate-600 focus:border-cyan-400 focus:outline-none"
                 />
                 {currentUrl.trim() ? (
                   <button
                     type="button"
                     onClick={() => updateSlotUrl(slot, '')}
                     title={`Clear ${slot.label} URL`}
-                    className="rounded-md p-1.5 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-300"
+                    className="shrink-0 rounded-md p-1.5 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-300"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -462,7 +462,7 @@ export function SmartLinksEditor({
                             onPassmarkMatched(cand.passmark_score);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/35 bg-slate-950 px-2 py-1 text-left text-[11px] text-slate-200 transition hover:border-cyan-400 hover:bg-cyan-500/15 hover:text-white"
+                        className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-amber-400/35 bg-slate-950 px-2 py-1 text-left text-[11px] text-slate-200 transition hover:border-cyan-400 hover:bg-cyan-500/15 hover:text-white"
                       >
                         <span className="max-w-[220px] truncate font-medium">
                           {cand.title}
@@ -505,7 +505,7 @@ export function SmartLinksEditor({
                 key={entry.index === -1 ? 'custom-primary' : `custom-${entry.index}`}
                 className="grid items-center gap-2 sm:grid-cols-12"
               >
-                <div className="flex items-center gap-1.5 sm:col-span-4">
+                <div className="flex min-w-0 items-center gap-1.5 sm:col-span-4">
                   <button
                     type="button"
                     disabled={!safeCustom}
@@ -544,7 +544,7 @@ export function SmartLinksEditor({
                       });
                     }}
                     placeholder="Label (e.g. Review)"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white disabled:opacity-75"
+                    className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white disabled:opacity-75"
                   />
                 </div>
                 <input
@@ -564,7 +564,7 @@ export function SmartLinksEditor({
                     }
                   }}
                   placeholder="https://..."
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-cyan-200 sm:col-span-6"
+                  className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-cyan-200 sm:col-span-6"
                 />
                 <div className="flex items-center justify-end gap-1 sm:col-span-2">
                   {safeCustom ? (

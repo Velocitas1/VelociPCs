@@ -95,140 +95,179 @@ export function ComputerDetailModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${
-                  isLaptop
-                    ? 'bg-violet-500/15 text-violet-300'
-                    : 'bg-sky-500/15 text-sky-300'
-                }`}
-              >
-                {isLaptop ? (
-                  <Laptop className="h-3.5 w-3.5" />
-                ) : (
-                  <Monitor className="h-3.5 w-3.5" />
-                )}
-                {rig.device_type}
-              </span>
-              <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 text-xs text-slate-300">
-                {rig.status}
-              </span>
-              <DirectXBadge
-                version={rig.gpu?.directx_version}
-                featureLevel={rig.gpu?.directx_feature_level}
-              />
-              {standing?.overallRank ? (
+        <div className="border-b border-slate-800 px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  title={getCompositeTooltip(standing)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${getRankBadgeClasses(
-                    standing.overallRank,
-                  )}`}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${
+                    isLaptop
+                      ? 'bg-violet-500/15 text-violet-300'
+                      : 'bg-sky-500/15 text-sky-300'
+                  }`}
                 >
-                  Fleet {formatRankBadge(standing.overallRank)}
+                  {isLaptop ? (
+                    <Laptop className="h-3.5 w-3.5" />
+                  ) : (
+                    <Monitor className="h-3.5 w-3.5" />
+                  )}
+                  {rig.device_type}
                 </span>
-              ) : null}
-              {standing?.classRank ? (
-                <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-xs text-slate-300">
-                  #{standing.classRank.rank} {rig.device_type}
+                <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 text-xs text-slate-300">
+                  {rig.status}
                 </span>
-              ) : null}
-              {standing?.isPartial ? (
-                <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
-                  {standing.effectiveGpuScore === null
-                    ? 'Partial (No GPU)'
-                    : 'Partial (No CPU)'}
-                </span>
-              ) : null}
+                <DirectXBadge
+                  version={rig.gpu?.directx_version}
+                  featureLevel={rig.gpu?.directx_feature_level}
+                />
+                {standing?.overallRank ? (
+                  <span
+                    title={getCompositeTooltip(standing)}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${getRankBadgeClasses(
+                      standing.overallRank,
+                    )}`}
+                  >
+                    Fleet {formatRankBadge(standing.overallRank)}
+                  </span>
+                ) : null}
+                {standing?.classRank ? (
+                  <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-xs text-slate-300">
+                    #{standing.classRank.rank} {rig.device_type}
+                  </span>
+                ) : null}
+                {standing?.isPartial ? (
+                  <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
+                    {standing.effectiveGpuScore === null
+                      ? 'Partial (No GPU)'
+                      : 'Partial (No CPU)'}
+                  </span>
+                ) : null}
+              </div>
+              <h2
+                title={rig.name}
+                className="mt-2 truncate text-xl font-bold text-white"
+              >
+                {rig.name}
+              </h2>
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-400">
+                {isLaptop ? (
+                  (() => {
+                    const laptopLabel = [rig.brand, rig.model]
+                      .filter(Boolean)
+                      .join(' ');
+                    const laptopLinks = buildLaptopResearchLinks(
+                      rig.brand,
+                      rig.model,
+                      rig.part_spec_links?.laptop,
+                    );
+                    return laptopLabel ? (
+                      <SpecLink
+                        compact
+                        label={laptopLabel}
+                        links={laptopLinks}
+                        onEditLinks={
+                          onEditPartLinks
+                            ? () =>
+                                onEditPartLinks({
+                                  kind: 'computer_slot',
+                                  computerId: rig.id,
+                                  rigName: rig.name,
+                                  slot: 'laptop',
+                                  partLabel: laptopLabel,
+                                  currentMap: rig.part_spec_links,
+                                })
+                            : undefined
+                        }
+                      />
+                    ) : null;
+                  })()
+                ) : (
+                  <span className="break-words">
+                    {[rig.motherboard_brand, rig.motherboard_name]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </span>
+                )}
+                {rig.build_date ? <span>· Built {rig.build_date}</span> : null}
+                {standing?.compositeScore !== null &&
+                standing?.compositeScore !== undefined ? (
+                  <span>· Composite {formatPassMark(standing.compositeScore)}</span>
+                ) : null}
+              </div>
             </div>
-            <h2 className="mt-2 text-xl font-bold text-white">{rig.name}</h2>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-400">
-              {isLaptop ? (
-                (() => {
-                  const laptopLabel = [rig.brand, rig.model]
-                    .filter(Boolean)
-                    .join(' ');
-                  const laptopLinks = buildLaptopResearchLinks(
-                    rig.brand,
-                    rig.model,
-                    rig.part_spec_links?.laptop,
-                  );
-                  return laptopLabel ? (
-                    <SpecLink
-                      compact
-                      label={laptopLabel}
-                      links={laptopLinks}
-                      onEditLinks={
-                        onEditPartLinks
-                          ? () =>
-                              onEditPartLinks({
-                                kind: 'computer_slot',
-                                computerId: rig.id,
-                                rigName: rig.name,
-                                slot: 'laptop',
-                                partLabel: laptopLabel,
-                                currentMap: rig.part_spec_links,
-                              })
-                          : undefined
-                      }
-                    />
-                  ) : null;
-                })()
-              ) : (
-                <span>
-                  {[rig.motherboard_brand, rig.motherboard_name]
-                    .filter(Boolean)
-                    .join(' ')}
-                </span>
-              )}
-              {rig.build_date ? <span>· Built {rig.build_date}</span> : null}
-              {standing?.compositeScore !== null &&
-              standing?.compositeScore !== undefined ? (
-                <span>· Composite {formatPassMark(standing.compositeScore)}</span>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {isOwner ? (
+                <div className="hidden items-center gap-2 sm:flex">
+                  {onImportHwinfo ? (
+                    <button
+                      type="button"
+                      onClick={() => onImportHwinfo(rig)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5 text-cyan-400" />
+                      Import HWiNFO
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => onEdit(rig)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-500/50 hover:text-white"
+                  >
+                    <Edit3 className="h-3.5 w-3.5 text-cyan-400" />
+                    Edit Rig
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDelete(rig)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
+                </div>
               ) : null}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close rig details"
+                className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {isOwner ? (
-              <>
-                {onImportHwinfo ? (
-                  <button
-                    type="button"
-                    onClick={() => onImportHwinfo(rig)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
-                  >
-                    <FileCode2 className="h-3.5 w-3.5 text-cyan-400" />
-                    Import HWiNFO
-                  </button>
-                ) : null}
+          {isOwner ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 sm:hidden">
+              {onImportHwinfo ? (
                 <button
                   type="button"
-                  onClick={() => onEdit(rig)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-500/50 hover:text-white"
+                  onClick={() => onImportHwinfo(rig)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20"
                 >
-                  <Edit3 className="h-3.5 w-3.5 text-cyan-400" />
-                  Edit Rig
+                  <FileCode2 className="h-3.5 w-3.5 text-cyan-400" />
+                  Import HWiNFO
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(rig)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete
-                </button>
-              </>
-            ) : null}
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => onEdit(rig)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-500/50 hover:text-white"
+              >
+                <Edit3 className="h-3.5 w-3.5 text-cyan-400" />
+                Edit Rig
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(rig)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          ) : null}
         </div>
 
         {/* Body */}
@@ -236,14 +275,14 @@ export function ComputerDetailModal({
           {/* Core Hardware Grid */}
           <div className="grid gap-4 md:grid-cols-2">
             {/* CPU Card */}
-            <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 p-4">
               <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
                 <CpuIcon className="h-4 w-4 text-cyan-400" />
                 Processor
               </div>
               {rig.cpu ? (
                 <div className="space-y-2 text-xs">
-                  <div className="text-sm font-semibold">
+                  <div className="min-w-0 text-sm font-semibold">
                     <SpecLink
                       label={`${rig.cpu.brand} ${rig.cpu.name}`}
                       prefix={rig.cpu_count > 1 ? `${rig.cpu_count}x` : undefined}
@@ -257,15 +296,15 @@ export function ComputerDetailModal({
                     />
                   </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-slate-300">
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Codename</dt>
-                      <dd>{rig.cpu.codename ?? '—'}</dd>
+                      <dd className="break-words">{rig.cpu.codename ?? '—'}</dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Socket</dt>
-                      <dd className="font-mono">{rig.cpu.socket ?? '—'}</dd>
+                      <dd className="break-words font-mono">{rig.cpu.socket ?? '—'}</dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Cores / Threads</dt>
                       <dd className="font-mono">
                         {(rig.cpu.cores ?? 0) * rig.cpu_count}C /{' '}
@@ -273,28 +312,28 @@ export function ComputerDetailModal({
                         {rig.cpu_count > 1 ? ` (${rig.cpu_count} sockets)` : ''}
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Clock (Base / Turbo)</dt>
                       <dd className="font-mono">
                         {rig.cpu.base_clock_ghz ?? '—'} /{' '}
                         {rig.cpu.turbo_clock_ghz ?? '—'} GHz
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Cache / Process</dt>
                       <dd className="font-mono">
                         {rig.cpu.cache_mb ?? '—'} MB ·{' '}
                         {rig.cpu.process_nm ?? '—'} nm
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">TDP / Launch</dt>
                       <dd className="font-mono">
                         {rig.cpu.tdp_w ? `${rig.cpu.tdp_w * rig.cpu_count}W` : '—'} ·{' '}
                         {rig.cpu.launch_date ?? '—'}
                       </dd>
                     </div>
-                    <div className="col-span-2 border-t border-slate-800/80 pt-1.5">
+                    <div className="col-span-2 min-w-0 border-t border-slate-800/80 pt-1.5">
                       <dt className="text-slate-500">PassMark CPU Mark</dt>
                       <dd
                         title={
@@ -342,14 +381,14 @@ export function ComputerDetailModal({
             </section>
 
             {/* GPU Card */}
-            <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 p-4">
               <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
                 <Monitor className="h-4 w-4 text-emerald-400" />
                 Graphics Card
               </div>
               {rig.gpu ? (
                 <div className="space-y-2 text-xs">
-                  <div className="text-sm font-semibold">
+                  <div className="min-w-0 text-sm font-semibold">
                     <SpecLink
                       label={`${rig.gpu.brand} ${rig.gpu.name}`}
                       links={buildGpuResearchLinks(rig.gpu, {
@@ -369,9 +408,9 @@ export function ComputerDetailModal({
                     />
                   </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-slate-300">
-                    <div>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-slate-500">Board Partner / OEM</dt>
-                      <dd className="mt-0.5">
+                      <dd className="mt-0.5 min-w-0">
                         {(() => {
                           const aibLabel = [
                             rig.gpu_aib_manufacturer,
@@ -427,11 +466,11 @@ export function ComputerDetailModal({
                         })()}
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Architecture</dt>
-                      <dd>{rig.gpu.architecture ?? '—'}</dd>
+                      <dd className="break-words">{rig.gpu.architecture ?? '—'}</dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">VRAM</dt>
                       <dd className="font-mono">
                         {rig.gpu.vram_gb !== null
@@ -439,24 +478,24 @@ export function ComputerDetailModal({
                           : '—'}
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Bus / Process</dt>
-                      <dd className="font-mono">
+                      <dd className="break-words font-mono">
                         {rig.gpu.bus_interface ?? '—'}
                         {rig.gpu.process_nm ? ` · ${rig.gpu.process_nm}nm` : ''}
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Category</dt>
-                      <dd>{rig.gpu.category ?? '—'}</dd>
+                      <dd className="break-words">{rig.gpu.category ?? '—'}</dd>
                     </div>
-                    <div>
+                    <div className="col-span-2 min-w-0 sm:col-span-1">
                       <dt className="text-slate-500">TDP</dt>
                       <dd className="font-mono">
                         {rig.gpu.tdp_w ? `${rig.gpu.tdp_w}W` : '—'}
                       </dd>
                     </div>
-                    <div className="col-span-2 border-t border-slate-800/80 pt-1.5">
+                    <div className="col-span-2 min-w-0 border-t border-slate-800/80 pt-1.5">
                       <dt className="text-slate-500">PassMark G3D Mark</dt>
                       <dd
                         title={
@@ -495,8 +534,8 @@ export function ComputerDetailModal({
               {rig.igpu ? (
                 <div className="mt-2.5 border-t border-slate-800 pt-2 text-xs text-slate-400">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span>Integrated GPU:</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="shrink-0">Integrated GPU:</span>
                       <SpecLink
                         compact
                         label={`${rig.igpu.brand} ${rig.igpu.name}`}
@@ -512,7 +551,7 @@ export function ComputerDetailModal({
                         }
                       />
                     </span>
-                    <span className="flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
+                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-slate-300">
                       <span>G3D {formatPassMark(rig.igpu.passmark_score)}</span>
                       {standing?.gpuRank && standing.gpuSource === 'igpu' ? (
                         <span
@@ -532,7 +571,7 @@ export function ComputerDetailModal({
 
           {/* Platform, RAM & Storage */}
           <div className="grid gap-4 md:grid-cols-2">
-            <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs">
               <div className="mb-2.5 flex items-center gap-2 font-semibold tracking-wider text-slate-400 uppercase">
                 {isLaptop ? (
                   <Wifi className="h-4 w-4 text-violet-400" />
@@ -542,9 +581,9 @@ export function ComputerDetailModal({
                 {isLaptop ? 'Memory, Display & Wireless' : 'Memory, Board, Chassis & Power'}
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-slate-300">
-                <div>
+                <div className={isLaptop ? 'col-span-2 min-w-0' : 'min-w-0'}>
                   <dt className="text-slate-500">RAM</dt>
-                  <dd className="mt-0.5 font-mono">
+                  <dd className="mt-0.5 min-w-0 font-mono">
                     {(() => {
                       const ramText = [
                         rig.ram_gb ? `${rig.ram_gb} GB` : null,
@@ -600,9 +639,65 @@ export function ComputerDetailModal({
                 </div>
                 {!isLaptop ? (
                   <>
-                    <div>
+                    <div className="min-w-0">
+                      <dt className="text-slate-500">Power Supply</dt>
+                      <dd className="mt-0.5 min-w-0 font-mono">
+                        {(() => {
+                          const psuText = [
+                            rig.psu_wattage ? `${rig.psu_wattage}W` : null,
+                            rig.psu_brand,
+                          ]
+                            .filter(Boolean)
+                            .join(' ');
+                          const psuLinks = buildPsuResearchLinks(
+                            rig.psu_brand,
+                            rig.psu_wattage,
+                            mergePartSpecEntry(
+                              rig.psu,
+                              rig.part_spec_links?.psu,
+                            ),
+                          );
+                          return psuText || psuLinks.length > 0 ? (
+                            <SpecLink
+                              compact
+                              label={psuText || 'Power Supply'}
+                              links={psuLinks}
+                              onEditLinks={
+                                onEditPartLinks
+                                  ? () =>
+                                      rig.psu
+                                        ? onEditPartLinks({
+                                            kind: 'catalog_part',
+                                            table: 'psus',
+                                            id: rig.psu.id,
+                                            presetKind: 'psu',
+                                            partLabel:
+                                              psuText ||
+                                              `${rig.psu.brand} ${rig.psu.model}`,
+                                            subtitle: 'PSU Catalog Entry',
+                                            specUrl: rig.psu.spec_url,
+                                            specLinks: rig.psu.spec_links,
+                                          })
+                                        : onEditPartLinks({
+                                            kind: 'computer_slot',
+                                            computerId: rig.id,
+                                            rigName: rig.name,
+                                            slot: 'psu',
+                                            partLabel: psuText || 'Power Supply',
+                                            currentMap: rig.part_spec_links,
+                                          })
+                                  : undefined
+                              }
+                            />
+                          ) : (
+                            '—'
+                          );
+                        })()}
+                      </dd>
+                    </div>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-slate-500">Motherboard</dt>
-                      <dd className="mt-0.5">
+                      <dd className="mt-0.5 min-w-0">
                         {(() => {
                           const mbText = [
                             rig.motherboard_brand,
@@ -657,82 +752,9 @@ export function ComputerDetailModal({
                         })()}
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-slate-500">Power Supply</dt>
-                      <dd className="mt-0.5 font-mono">
-                        {(() => {
-                          const psuText = [
-                            rig.psu_wattage ? `${rig.psu_wattage}W` : null,
-                            rig.psu_brand,
-                          ]
-                            .filter(Boolean)
-                            .join(' ');
-                          const psuLinks = buildPsuResearchLinks(
-                            rig.psu_brand,
-                            rig.psu_wattage,
-                            mergePartSpecEntry(
-                              rig.psu,
-                              rig.part_spec_links?.psu,
-                            ),
-                          );
-                          return psuText || psuLinks.length > 0 ? (
-                            <SpecLink
-                              compact
-                              label={psuText || 'Power Supply'}
-                              links={psuLinks}
-                              onEditLinks={
-                                onEditPartLinks
-                                  ? () =>
-                                      rig.psu
-                                        ? onEditPartLinks({
-                                            kind: 'catalog_part',
-                                            table: 'psus',
-                                            id: rig.psu.id,
-                                            presetKind: 'psu',
-                                            partLabel:
-                                              psuText ||
-                                              `${rig.psu.brand} ${rig.psu.model}`,
-                                            subtitle: 'PSU Catalog Entry',
-                                            specUrl: rig.psu.spec_url,
-                                            specLinks: rig.psu.spec_links,
-                                          })
-                                        : onEditPartLinks({
-                                            kind: 'computer_slot',
-                                            computerId: rig.id,
-                                            rigName: rig.name,
-                                            slot: 'psu',
-                                            partLabel: psuText || 'Power Supply',
-                                            currentMap: rig.part_spec_links,
-                                          })
-                                  : undefined
-                              }
-                            />
-                          ) : (
-                            '—'
-                          );
-                        })()}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">PSU Connectors</dt>
-                      <dd className="font-mono">
-                        8-pin CPU:{' '}
-                        {rig.psu_has_8pin_cpu === null
-                          ? '—'
-                          : rig.psu_has_8pin_cpu
-                            ? 'Yes'
-                            : 'No'}{' '}
-                        · 6-pin PCIe:{' '}
-                        {rig.psu_has_6pin_pcie === null
-                          ? '—'
-                          : rig.psu_has_6pin_pcie
-                            ? 'Yes'
-                            : 'No'}
-                      </dd>
-                    </div>
-                    <div>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-slate-500">PC Case</dt>
-                      <dd className="mt-0.5">
+                      <dd className="mt-0.5 min-w-0">
                         {rig.pc_case ? (
                           <SpecLink
                             compact
@@ -766,9 +788,9 @@ export function ComputerDetailModal({
                         )}
                       </dd>
                     </div>
-                    <div>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-slate-500">CPU Cooler</dt>
-                      <dd className="mt-0.5">
+                      <dd className="mt-0.5 min-w-0">
                         {rig.cooler ? (
                           <SpecLink
                             compact
@@ -802,10 +824,27 @@ export function ComputerDetailModal({
                         )}
                       </dd>
                     </div>
+                    <div className="col-span-2 min-w-0">
+                      <dt className="text-slate-500">PSU Connectors</dt>
+                      <dd className="break-words font-mono">
+                        8-pin CPU:{' '}
+                        {rig.psu_has_8pin_cpu === null
+                          ? '—'
+                          : rig.psu_has_8pin_cpu
+                            ? 'Yes'
+                            : 'No'}{' '}
+                        · 6-pin PCIe:{' '}
+                        {rig.psu_has_6pin_pcie === null
+                          ? '—'
+                          : rig.psu_has_6pin_pcie
+                            ? 'Yes'
+                            : 'No'}
+                      </dd>
+                    </div>
                     {rig.wifi_card || rig.wifi_model || rig.wifi_product ? (
-                      <div className="col-span-2">
+                      <div className="col-span-2 min-w-0">
                         <dt className="text-slate-500">Wi-Fi / Bluetooth</dt>
-                        <dd className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5">
                           {(() => {
                             const wifiText = [
                               rig.wifi_brand,
@@ -870,24 +909,24 @@ export function ComputerDetailModal({
                   </>
                 ) : (
                   <>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Display</dt>
-                      <dd className="font-mono">
+                      <dd className="break-words font-mono">
                         {rig.screen_size_inches
                           ? `${rig.screen_size_inches}"`
                           : '—'}{' '}
                         {rig.screen_resolution ?? ''}
                       </dd>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <dt className="text-slate-500">Weight</dt>
                       <dd className="font-mono">
                         {rig.weight_lbs ? `${rig.weight_lbs} lbs` : '—'}
                       </dd>
                     </div>
-                    <div>
+                    <div className="col-span-2 min-w-0">
                       <dt className="text-slate-500">Wi-Fi / Bluetooth</dt>
-                      <dd className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5">
                         {(() => {
                           const wifiText = [
                             rig.wifi_brand,
@@ -957,7 +996,7 @@ export function ComputerDetailModal({
               </dl>
             </section>
 
-            <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs">
               <div className="mb-2.5 flex items-center gap-2 font-semibold tracking-wider text-slate-400 uppercase">
                 <HardDrive className="h-4 w-4 text-sky-400" />
                 Storage Drives ({rig.storage_drives.length})
@@ -969,9 +1008,9 @@ export function ComputerDetailModal({
                   {rig.storage_drives.map((d) => (
                     <div
                       key={d.id}
-                      className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5"
+                      className="min-w-0 rounded-lg border border-slate-800 bg-slate-900/70 p-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2 font-medium text-slate-200">
+                      <div className="flex min-w-0 items-center justify-between gap-2 font-medium text-slate-200">
                         <SpecLink
                           compact
                           label={`${d.capacity_gb ? `${d.capacity_gb} GB ` : ''}${
@@ -1005,7 +1044,7 @@ export function ComputerDetailModal({
                         </span>
                       </div>
                       {(d.read_mb_s || d.write_mb_s || d.nand_type) ? (
-                        <p className="mt-1 font-mono text-[11px] text-slate-400">
+                        <p className="mt-1 break-words font-mono text-[11px] text-slate-400">
                           {d.nand_type ? `${d.nand_type} · ` : ''}
                           {d.read_mb_s ? `R: ${d.read_mb_s} MB/s` : ''}
                           {d.write_mb_s ? ` / W: ${d.write_mb_s} MB/s` : ''}
@@ -1020,7 +1059,7 @@ export function ComputerDetailModal({
 
           {/* Steam Library Compatibility Summary */}
           {steamSummary && steamSummary.total > 0 ? (
-            <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
                   <Gamepad2 className="h-4 w-4 text-cyan-400" />
@@ -1056,7 +1095,7 @@ export function ComputerDetailModal({
           ) : null}
 
           {/* 3DMark Benchmark History */}
-          <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
                 <Trophy className="h-4 w-4 text-amber-400" />
@@ -1092,7 +1131,7 @@ export function ComputerDetailModal({
                       key={b.id}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs"
                     >
-                      <div className="min-w-[140px]">
+                      <div className="min-w-0 sm:min-w-[160px]">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold text-white">
                             {b.suite_name}
@@ -1129,14 +1168,14 @@ export function ComputerDetailModal({
                           </p>
                         ) : null}
                         {b.notes ? (
-                          <p className="text-[11px] text-slate-400">
+                          <p className="break-words text-[11px] text-slate-400">
                             {b.notes}
                           </p>
                         ) : null}
                       </div>
 
-                      <div className="flex flex-1 items-center gap-3">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="h-2 min-w-[60px] flex-1 overflow-hidden rounded-full bg-slate-800">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-amber-500 to-cyan-400"
                             style={{ width: `${pct}%` }}
@@ -1159,7 +1198,7 @@ export function ComputerDetailModal({
                           </span>
                         )}
                         {isOwner ? (
-                          <div className="flex items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-1">
                             {!safeUrl ? (
                               <button
                                 type="button"
@@ -1198,11 +1237,11 @@ export function ComputerDetailModal({
           </section>
 
           {rig.notes ? (
-            <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
               <div className="mb-1 font-semibold text-slate-400 uppercase">
                 Notes
               </div>
-              <p className="whitespace-pre-wrap">{rig.notes}</p>
+              <p className="break-words whitespace-pre-wrap">{rig.notes}</p>
             </section>
           ) : null}
         </div>

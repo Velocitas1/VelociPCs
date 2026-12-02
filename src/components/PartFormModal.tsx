@@ -735,13 +735,13 @@ export function PartFormModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6">
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
               <Layers className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-base font-semibold text-white">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words text-base font-semibold text-white">
                 {editingPart ? `Edit ${meta.singular}` : `Add ${meta.singular}`}
               </h2>
               <p className="text-xs text-slate-400">
@@ -752,7 +752,7 @@ export function PartFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -943,7 +943,7 @@ export function PartFormModal({
           ) : null}
 
           {category === 'motherboard' ? (
-            <div className="grid gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               <div>
                 <label className="mb-1 block text-slate-400">Socket</label>
                 <input
@@ -1130,7 +1130,7 @@ export function PartFormModal({
           ) : null}
 
           {category === 'psu' ? (
-            <div className="grid gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               <div>
                 <label className="mb-1 block text-slate-400">Wattage (W)</label>
                 <input
@@ -1379,7 +1379,7 @@ export function PartFormModal({
             </div>
           ) : null}
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-4">
             <button
               type="button"
               onClick={onClose}
