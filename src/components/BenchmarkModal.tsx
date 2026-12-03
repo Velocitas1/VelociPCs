@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, Link2, Sparkles, Trophy, X } from 'lucide-react';
 import {
   BENCHMARK_PRESET_SUITES,
+  DEFAULT_BENCHMARK_SUITE,
   isPresetBenchmarkSuite,
   parseThreeDMarkUrl,
 } from '../lib/benchmarks';
@@ -42,7 +43,7 @@ export function BenchmarkModal({
   onClose,
   onSave,
 }: BenchmarkModalProps) {
-  const [suiteChoice, setSuiteChoice] = useState('Time Spy');
+  const [suiteChoice, setSuiteChoice] = useState<string>(DEFAULT_BENCHMARK_SUITE);
   const [customSuite, setCustomSuite] = useState('');
   const [score, setScore] = useState('');
   const [graphicsScore, setGraphicsScore] = useState('');
@@ -83,7 +84,7 @@ export function BenchmarkModal({
       setResultUrl(editingBenchmark.result_url ?? '');
       setNotes(editingBenchmark.notes ?? '');
     } else {
-      setSuiteChoice('Time Spy');
+      setSuiteChoice(DEFAULT_BENCHMARK_SUITE);
       setCustomSuite('');
       setScore('');
       setGraphicsScore('');
@@ -135,13 +136,22 @@ export function BenchmarkModal({
     return gpu ? `${gpu.brand} ${gpu.name}` : `GPU #${gpuId}`;
   };
 
+  const applyDetectedSuite = (detectedSuite: string) => {
+    if (isPresetBenchmarkSuite(detectedSuite)) {
+      setSuiteChoice(detectedSuite);
+      setCustomSuite('');
+    } else {
+      setSuiteChoice('Custom');
+      setCustomSuite(detectedSuite);
+    }
+  };
+
   const handleResultUrlChange = (value: string) => {
     setResultUrl(value);
     if (!isEditing) {
       const parsed = parseThreeDMarkUrl(value);
       if (parsed.valid && parsed.detectedSuite) {
-        setSuiteChoice(parsed.detectedSuite);
-        setCustomSuite('');
+        applyDetectedSuite(parsed.detectedSuite);
       }
     }
   };
@@ -285,10 +295,7 @@ export function BenchmarkModal({
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSuiteChoice(parsedUrl.detectedSuite!);
-                    setCustomSuite('');
-                  }}
+                  onClick={() => applyDetectedSuite(parsedUrl.detectedSuite!)}
                   className="rounded-md bg-amber-500/20 px-2 py-1 font-medium text-amber-200 transition hover:bg-amber-500/30 hover:text-white"
                 >
                   Switch to {parsedUrl.detectedSuite}
@@ -324,7 +331,7 @@ export function BenchmarkModal({
                 required
                 value={customSuite}
                 onChange={(e) => setCustomSuite(e.target.value)}
-                placeholder="e.g. Steel Nomad Light"
+                placeholder="e.g. 3DMark 11"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
               />
             </div>

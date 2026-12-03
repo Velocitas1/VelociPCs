@@ -1,29 +1,35 @@
 import type { Benchmark, ComputerWithRelations } from '../types/database';
 
 export const BENCHMARK_PRESET_SUITES = [
-  'Time Spy',
-  'Fire Strike',
-  'Sky Diver',
-  'Cloud Gate',
+  'Speed Way',
   'Steel Nomad',
   'Steel Nomad Light',
-  'Speed Way',
   'Port Royal',
-  'Night Raid',
-  'Wild Life',
-  'Wild Life Extreme',
+  'Solar Bay',
+  'Solar Bay Extreme',
   'Time Spy Extreme',
-  'Fire Strike Extreme',
+  'Time Spy',
   'Fire Strike Ultra',
+  'Fire Strike Extreme',
+  'Fire Strike',
+  'Wild Life Extreme',
+  'Wild Life',
+  'Night Raid',
+  'CPU Profile',
+  'Sky Diver',
+  'Cloud Gate',
+  'Ice Storm Extreme',
   'Ice Storm',
-  '3DMark 11',
-  '3DMark Vantage',
-  '3DMark06',
-  '3DMark05',
-  '3DMark03',
-  '3DMark2001 SE',
   'Custom',
 ] as const;
+
+export const DEFAULT_BENCHMARK_SUITE = BENCHMARK_PRESET_SUITES[0];
+
+const BENCHMARK_SUITE_ORDER = new Map<string, number>(
+  BENCHMARK_PRESET_SUITES.filter((suite) => suite !== 'Custom').map(
+    (suite, index) => [suite.toLowerCase(), index],
+  ),
+);
 
 const THREEDMARK_PATH_SUITE_MAP: Record<string, string> = {
   spy: 'Time Spy',
@@ -37,11 +43,15 @@ const THREEDMARK_PATH_SUITE_MAP: Record<string, string> = {
   snl: 'Steel Nomad Light',
   sw: 'Speed Way',
   pr: 'Port Royal',
+  sb: 'Solar Bay',
+  sbe: 'Solar Bay Extreme',
+  sbex: 'Solar Bay Extreme',
   nr: 'Night Raid',
+  cpu: 'CPU Profile',
   wl: 'Wild Life',
   wle: 'Wild Life Extreme',
   is: 'Ice Storm',
-  ise: 'Ice Storm',
+  ise: 'Ice Storm Extreme',
   isu: 'Ice Storm',
   '3dm11': '3DMark 11',
   '3dmv': '3DMark Vantage',
@@ -150,6 +160,15 @@ export function getSafeThreeDMarkUrl(
   return parsed.valid ? parsed.normalizedUrl : null;
 }
 
+export function compareBenchmarkSuiteNames(a: string, b: string): number {
+  const aOrder = BENCHMARK_SUITE_ORDER.get(a.trim().toLowerCase());
+  const bOrder = BENCHMARK_SUITE_ORDER.get(b.trim().toLowerCase());
+  if (aOrder !== undefined && bOrder !== undefined) return aOrder - bOrder;
+  if (aOrder !== undefined) return -1;
+  if (bOrder !== undefined) return 1;
+  return a.localeCompare(b, undefined, { sensitivity: 'base' });
+}
+
 export function compareBenchmarksNewestFirst(
   a: Benchmark,
   b: Benchmark,
@@ -158,15 +177,38 @@ export function compareBenchmarksNewestFirst(
   return byDate !== 0 ? byDate : b.id - a.id;
 }
 
+export function compareBenchmarksBySuiteOrder(
+  a: Benchmark,
+  b: Benchmark,
+): number {
+  const bySuite = compareBenchmarkSuiteNames(a.suite_name, b.suite_name);
+  return bySuite !== 0 ? bySuite : compareBenchmarksNewestFirst(a, b);
+}
+
 export function getLatestBenchmarksMap(
   rig: ComputerWithRelations,
 ): Record<string, Benchmark> {
   const sorted = [...rig.benchmarks].sort(compareBenchmarksNewestFirst);
-  const map: Record<string, Benchmark> = {};
+  const latestBySuite = new Map<string, Benchmark>();
   for (const b of sorted) {
-    if (map[b.suite_name] === undefined) {
-      map[b.suite_name] = b;
+    if (!latestBySuite.has(b.suite_name)) {
+      latestBySuite.set(b.suite_name, b);
     }
   }
+  const orderedSuites = [...latestBySuite.keys()].sort(
+    compareBenchmarkSuiteNames,
+  );
+  const map: Record<string, Benchmark> = {};
+  for (const suite of orderedSuites) {
+    map[suite] = latestBySuite.get(suite)!;
+  }
   return map;
+}
+
+export function getLatestBenchmarksSorted(
+  rig: ComputerWithRelations,
+): Benchmark[] {
+  return Object.values(getLatestBenchmarksMap(rig)).sort(
+    compareBenchmarksBySuiteOrder,
+  );
 }

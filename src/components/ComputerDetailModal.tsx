@@ -15,7 +15,11 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { getLatestBenchmarksMap, getSafeThreeDMarkUrl } from '../lib/benchmarks';
+import {
+  compareBenchmarksBySuiteOrder,
+  getLatestBenchmarksMap,
+  getSafeThreeDMarkUrl,
+} from '../lib/benchmarks';
 import type { RigCompatibilitySummary } from '../lib/steamCompatibility';
 import {
   formatPassMark,
@@ -83,6 +87,9 @@ export function ComputerDetailModal({
 
   const isLaptop = rig.device_type === 'Laptop';
   const latestBySuite = getLatestBenchmarksMap(rig);
+  const sortedBenchmarks = [...rig.benchmarks].sort(
+    compareBenchmarksBySuiteOrder,
+  );
   const maxBySuite = new Map<string, number>();
   for (const b of rig.benchmarks) {
     maxBySuite.set(
@@ -1119,7 +1126,7 @@ export function ComputerDetailModal({
               </p>
             ) : (
               <div className="space-y-2">
-                {rig.benchmarks.map((b) => {
+                {sortedBenchmarks.map((b) => {
                   const suiteMax = maxBySuite.get(b.suite_name) ?? b.score;
                   const pct =
                     suiteMax > 0

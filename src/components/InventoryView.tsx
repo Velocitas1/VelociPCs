@@ -10,7 +10,7 @@ import {
   Wifi,
   Zap,
 } from 'lucide-react';
-import { getLatestBenchmarksMap, getSafeThreeDMarkUrl } from '../lib/benchmarks';
+import { getLatestBenchmarksSorted, getSafeThreeDMarkUrl } from '../lib/benchmarks';
 import { getDirectXTierRank } from '../lib/directx';
 import {
   formatPassMark,
@@ -344,7 +344,7 @@ export function InventoryView({
               (sum, d) => sum + (d.capacity_gb ?? 0),
               0,
             );
-            const latestBenchmarks = getLatestBenchmarksMap(rig);
+            const latestBenchmarks = getLatestBenchmarksSorted(rig);
             const isLaptop = rig.device_type === 'Laptop';
             const standing = fleetStandings.get(rig.id);
 
@@ -735,10 +735,11 @@ export function InventoryView({
                   ) : null}
                 </div>
 
-                {Object.keys(latestBenchmarks).length > 0 ? (
+                {latestBenchmarks.length > 0 ? (
                   <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2.5">
                     <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    {Object.entries(latestBenchmarks).map(([suite, bench]) => {
+                    {latestBenchmarks.map((bench) => {
+                      const suite = bench.suite_name;
                       const safeUrl = getSafeThreeDMarkUrl(bench.result_url);
                       if (safeUrl) {
                         return (
